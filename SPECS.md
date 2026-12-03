@@ -35,7 +35,8 @@ Google Calendar or any external calendar. Dependencies between milestones. Editi
 ```
 main.js              Electron main (ESM): window, IPC handlers, file watching
 preload.cjs          bridge exposed as window.cc (CommonJS: sandboxed preloads can't be ESM)
-cli.js               `npm run state`: prints buildState JSON (replaces server.js --print)
+cli.js               `npm run state`: prints buildState JSON (replaces server.js --print);
+                     `npm run state -- --heatmap` prints heatmap totals and today's All/Public counts instead
 lib/                 plain Node ESM, no Electron imports, so cli.js and tests run without Electron
   git.js derive.js   v1, kept
   store.js           versioned atomic JSON IO (3.4)
@@ -142,7 +143,7 @@ On `ConflictError` the renderer reloads the data, keeps the user's unsaved input
 
 ### 3.6 Cache
 
-`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha::roadmap blob sha` (7.2). Heatmap results cached per repo, keyed by HEAD sha (8.6). The cache can be deleted at any time without losing anything.
+`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha::roadmap blob sha` (7.2). Heatmap results in `userData/cache/heatmap.json`, per repo, keyed by HEAD sha; they hold counts per day and author email, so changing the author filter needs no git call (8.6). The cache can be deleted at any time without losing anything.
 
 ## 4. Navigation
 
@@ -155,6 +156,8 @@ Left sidebar:
 - at the bottom: **Ask Claude** (opens the panel, section 9), **Settings** (`#/settings`), and an **Archived** disclosure listing archived projects
 
 Shortcuts: Ctrl+1 Overview, Ctrl+2 Shipping, Ctrl+K Ask Claude, F5 refresh.
+
+An entry or shortcut appears only once the phase that makes it work has landed (ROADMAP); there are no disabled placeholders.
 
 Visual style continues v1 (`style.css`, light and dark themes, the theme toggle).
 
@@ -293,7 +296,8 @@ A month grid, weeks starting Monday. Milestones with a span are drawn as bars ac
 
 - 53 weeks of days, columns are weeks and rows Monday to Sunday (GitHub layout).
 - Repositories: every git repo in `buildState` (declared, inferred, undeclared and watched), plus project folders outside every root, de-duplicated by `normPath`.
-- Per repo: `git -C <repo> log --no-merges --since=<365 days ago> --format=%as%x09%ae` (HEAD only).
+- Per repo: `git -C <repo> log --no-merges --since=<first day of the grid> --format=%as%x09%ae` (HEAD only). The grid's first day is the Monday 52 weeks before the current week's Monday.
+- HEAD sha comes from the `# branch.oid` line of the `git status --porcelain=v2 --branch` call v1 already makes, exposed as `git.head` in `readProject` (null for a repo with no commits). No extra spawn.
 - Author filter: `settings.heatmapAuthorEmails` if set, otherwise `git config --global user.email`, otherwise no filter.
 - Toggle **All / Public**. Public counts only repos that v1's proof-of-work counts as published (`isPublished` and not `visibility: "private"`).
 - Totals above the grid: commits in range, current streak (consecutive days up to today or yesterday), busiest day. Tooltip per day: date and count.
