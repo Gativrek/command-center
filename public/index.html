@@ -19,6 +19,14 @@
     </div>
     <a class="side-link" href="#/overview" data-route="overview">Overview <kbd>Ctrl 1</kbd></a>
     <a class="side-link" href="#/shipping" data-route="shipping">Shipping <kbd>Ctrl 2</kbd></a>
+    <div class="side-divider" role="separator"></div>
+    <div id="side-projects" class="side-projects"></div>
+    <button id="new-project" type="button" class="side-new">+ New project</button>
+    <div class="side-spacer"></div>
+    <details id="side-archived" class="side-archived" hidden>
+      <summary>Archived</summary>
+      <div id="side-archived-list"></div>
+    </details>
   </nav>
 
   <div class="content">
@@ -46,10 +54,19 @@
     </section>
 
     <p id="error" class="error" hidden></p>
+    <p id="projects-error" class="error" hidden></p>
 
     <main>
 
       <section id="view-overview" class="view" data-view="overview" hidden>
+        <section id="suggestions" class="panel suggest" hidden>
+          <div class="panel-head">
+            <h2 id="suggest-title">Suggestions</h2>
+            <p class="sub">Folders with a roadmap or kickoff file that no project uses yet.</p>
+          </div>
+          <div id="suggest-list" class="suggest-list"></div>
+        </section>
+
         <section class="panel">
           <div class="panel-head panel-head-row">
             <div>
@@ -69,6 +86,43 @@
             <h2>Next steps</h2>
             <p class="sub">Next steps, the timeline and the calendar appear here once there are projects.</p>
           </div>
+        </section>
+      </section>
+
+      <section id="view-project" class="view" data-view="project" hidden>
+        <section class="panel">
+          <div class="panel-head panel-head-row">
+            <div>
+              <h2 id="p-name">Project</h2>
+              <p class="sub" id="p-archived" hidden>Archived. It stays out of Overview and the sidebar until you unarchive it.</p>
+            </div>
+            <button id="p-edit" type="button" class="ghost">Edit</button>
+          </div>
+          <dl class="facts">
+            <dt>Folder</dt><dd id="p-folder"></dd>
+            <dt>Deadline</dt><dd id="p-deadline"></dd>
+            <dt>Git</dt><dd id="p-git"></dd>
+          </dl>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Notes</h2>
+            <p class="sub" id="p-notes-state">Saved when you click away.</p>
+          </div>
+          <textarea id="p-notes" class="notes" rows="5" spellcheck="true" aria-label="Notes"></textarea>
+        </section>
+
+        <section class="panel" id="p-docs-panel">
+          <div class="panel-head panel-head-row">
+            <div>
+              <h2>Docs</h2>
+              <p class="sub" id="p-docs-sub">Read-only. Edit them in your editor.</p>
+            </div>
+            <button id="p-doc-open" type="button" class="ghost" hidden>Open in editor</button>
+          </div>
+          <div id="p-doc-tabs" class="doc-tabs" role="tablist"></div>
+          <article id="p-doc" class="doc"></article>
         </section>
       </section>
 

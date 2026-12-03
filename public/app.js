@@ -1,9 +1,15 @@
 // The shell: theme, routes, shortcuts, setup and refresh (SPECS 3.5, 4).
 // Views draw themselves; this decides which one shows and when data reloads.
 
-import { $ } from './dom.js';
+import { $, el } from './dom.js';
 import { renderShipping, shippingStamp } from './views/shipping.js';
-import { initOverview, renderOverview } from './views/overview.js';
+import { initOverview, renderOverview, renderSuggestions } from './views/overview.js';
+import { initProjectView, showProject } from './views/project.js';
+import { openNewProject } from './views/project-forms.js';
+import {
+  P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled,
+} from './projects.js';
+import { cc } from './cc.js';
 
 /* ── Theme ─────────────────────────────────────────────────────────────────
    No stored preference means "follow the OS"; the toggle only pins an
@@ -30,26 +36,66 @@ const ROUTES = { overview: 'Overview', shipping: 'Shipping' };
 let inSetup = false;
 let hasData = false;
 
+/** { view, id }: #/overview, #/shipping, #/p/<id>; anything else is Overview. */
 function currentRoute() {
-  const m = location.hash.match(/^#\/([a-z]+)/);
-  return m && ROUTES[m[1]] ? m[1] : 'overview';
+  const p = location.hash.match(/^#\/p\/([a-z0-9-]+)$/);
+  if (p) return { view: 'project', id: p[1] };
+  const m = location.hash.match(/^#\/([a-z]+)$/);
+  return { view: m && ROUTES[m[1]] ? m[1] : 'overview', id: null };
 }
 
-function route() {
+function route({ fresh = false } = {}) {
   const r = currentRoute();
   for (const view of document.querySelectorAll('[data-view]')) {
     // As in v1, Shipping stays hidden until there is data, rather than showing empty panels.
-    view.hidden = inSetup || view.dataset.view !== r || (view.dataset.view === 'shipping' && !hasData);
+    view.hidden = inSetup || view.dataset.view !== r.view || (view.dataset.view === 'shipping' && !hasData);
   }
+  const key = r.view === 'project' ? `p/${r.id}` : r.view;
   for (const link of document.querySelectorAll('[data-route]')) {
-    if (link.dataset.route === r) link.setAttribute('aria-current', 'page');
+    if (link.dataset.route === key) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  $('#view-title').textContent = ROUTES[r];
-  document.title = `${ROUTES[r]} · Command Center`;
+  const title = r.view === 'project' ? findProject(r.id)?.name || 'Project' : ROUTES[r.view];
+  $('#view-title').textContent = title;
+  document.title = `${title} · Command Center`;
+  if (r.view === 'project' && !inSetup) showProject(r.id, { fresh });
 }
 
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
+
+/* ── Sidebar projects and the projects.json banner (SPECS 3.3, 4) ─────────── */
+
+const DOT_LABEL = { overdue: 'Something is overdue', soon: 'Due within 7 days' };
+
+function projectLink(p) {
+  const a = el('a', 'side-link side-project');
+  a.href = `#/p/${p.id}`;
+  a.dataset.route = `p/${p.id}`;
+  const dot = el('span', `pdot${P.dots[p.id] ? ` pdot-${P.dots[p.id]}` : ''}`);
+  dot.setAttribute('aria-hidden', 'true');
+  if (P.dots[p.id]) a.title = DOT_LABEL[P.dots[p.id]];
+  a.append(dot, el('span', 'side-project-name', p.name));
+  return a;
+}
+
+function paintProjects() {
+  $('#side-projects').replaceChildren(...activeProjects().map(projectLink));
+  const archived = archivedProjects();
+  $('#side-archived').hidden = !archived.length;
+  $('#side-archived-list').replaceChildren(...archived.map(projectLink));
+  $('#new-project').disabled = editingDisabled();
+
+  const banner = $('#projects-error');
+  banner.hidden = !P.invalid;
+  if (P.invalid) banner.textContent = `projects.json has a problem: ${P.invalid}. Project editing is off until it's fixed; the app won't write to it.`;
+
+  renderSuggestions();
+  route();
+}
+
+onProjectsChanged(paintProjects);
+
+$('#new-project').addEventListener('click', () => { if (!editingDisabled()) openNewProject(); });
 
 /* ── Refresh ──────────────────────────────────────────────────────────────
    One refresh at a time. A request that arrives mid-refresh runs once more
@@ -63,7 +109,12 @@ let lastRefresh = 0;
 
 async function refreshOnce() {
   $('#stamp').textContent = hasData ? 'refreshing…' : 'reading git…';
-  const [state, heat] = await Promise.allSettled([window.cc.state.get(), window.cc.heatmap.get()]);
+  const [state, heat] = await Promise.allSettled([
+    cc.state.get(),
+    cc.heatmap.get(),
+    loadProjects().catch((err) => showProjectsReadError(err)),
+    loadSuggestions(),
+  ]);
 
   if (state.status === 'fulfilled') {
     renderShipping(state.value, { refresh });
@@ -82,6 +133,27 @@ async function refreshOnce() {
 
   renderOverview(heat.status === 'fulfilled' ? { value: heat.value } : { error: heat.reason.message });
   lastRefresh = Date.now();
+  if (currentRoute().view === 'project') route({ fresh: true });
+}
+
+function showProjectsReadError(err) {
+  const banner = $('#projects-error');
+  banner.textContent = `Couldn't read projects.json: ${err.message}`;
+  banner.hidden = false;
+}
+
+/**
+ * A change on disk. projects.json alone needs no git: reload projects and
+ * suggestions only. Anything touching config.json gets the full refresh.
+ */
+async function onDiskChange(names) {
+  if (inSetup) return;
+  if (names.length && names.every((n) => n === 'projects.json')) {
+    await loadProjects().catch(showProjectsReadError);
+    loadSuggestions();
+  } else {
+    refresh();
+  }
 }
 
 function refresh() {
@@ -117,7 +189,7 @@ window.addEventListener('focus', () => {
   if (Date.now() - lastRefresh >= FOCUS_MIN_MS) refresh();
 });
 
-window.cc.onChanged(() => refresh());
+cc.onChanged(onDiskChange);
 
 /* ── Setup ──────────────────────────────────────────────────────────────────
    First run with no config.json in the default folder, or a saved folder that
@@ -138,7 +210,7 @@ function showSetup(status) {
     const error = $('#setup-error');
     error.hidden = true;
     try {
-      const result = await window.cc.setup.choose();
+      const result = await cc.setup.choose();
       if (!result.chosen) return;
       section.hidden = true;
       inSetup = false;
@@ -154,7 +226,8 @@ function showSetup(status) {
 /* ── Start ────────────────────────────────────────────────────────────────── */
 
 initOverview();
-const status = await window.cc.setup.status();
+initProjectView();
+const status = await cc.setup.status();
 if (status.needsSetup) {
   showSetup(status);
 } else {

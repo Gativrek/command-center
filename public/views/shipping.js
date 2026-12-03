@@ -3,6 +3,7 @@
 // refresh (onWrite) instead of reloading the page itself.
 
 import { $, el, plural, toast } from '../dom.js';
+import { cc } from '../cc.js';
 
 let onWrite = async () => {};
 
@@ -282,7 +283,7 @@ const DECISION_LABEL = { quiet: 'quiet', local: 'local only' };
 async function decide(item, decision, buttons) {
   buttons.forEach((b) => { b.disabled = true; });
   try {
-    await window.cc.decide({ root: item.root, dir: item.dir, decision });
+    await cc.decide({ root: item.root, dir: item.dir, decision });
     toast(`${item.dir} marked ${DECISION_LABEL[decision]}.`, () => undo(item));
     await onWrite();
   } catch (err) {
@@ -293,7 +294,7 @@ async function decide(item, decision, buttons) {
 
 async function undo(item) {
   try {
-    await window.cc.undo({ root: item.root, dir: item.dir });
+    await cc.undo({ root: item.root, dir: item.dir });
     toast(`${item.dir} is back in Needs a decision.`);
     await onWrite();
   } catch (err) {
