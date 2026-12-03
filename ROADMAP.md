@@ -10,7 +10,7 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 - [ ] `git init`, `.gitignore` (`node_modules/`, `dist/`, `*.tmp`), commit v1 unchanged as `chore: v1 baseline`
 - [ ] package.json: add electron, electron-builder, marked, dompurify; scripts start, dist, state, test (SPECS 2.3, 2.4)
 - [ ] main.js: window, single-instance lock, remembered window bounds, security settings, CSP and the app:// scheme (SPECS 2.2)
-- [ ] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
+- [x] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
 - [ ] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5)
 - [ ] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
 - [ ] cli.js replaces `server.js --print`; `npm run state` output identical to v1
