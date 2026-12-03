@@ -29,7 +29,7 @@ Done when: the installed app shows the same panels and numbers v1 showed for the
 Done when: a commit in any watched or tracked repo shows up in today's heatmap cell after F5, and Public excludes private repos.
 
 ### Phase 2: Projects
-- [ ] lib/projects.js: validation and id generation, with tests (SPECS 3.3)
+- [x] lib/projects.js: validation and id generation, with tests (SPECS 3.3)
 - [ ] IPC for project create, update, archive, delete; docs.read with the path guard and its tests (SPECS 6.4)
 - [ ] New project modal and Edit project (SPECS 6.7, 6.8)
 - [ ] Project view: header, notes, docs viewer (SPECS 6.1, 6.4, 6.6)

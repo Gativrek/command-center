@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  validate, slugify, uniqueId, cleanFolder, createProject, updateProject, deleteProject, ignoreFolder,
+  projectDot, suggestions, emptyProjects, ProjectError,
+} from '../lib/projects.js';
+
+const ms = (over = {}) => ({ id: 'm-0001', title: 'Results', start: '2026-12-01', end: '2026-12-20', done: false, doneAt: null, note: '', ...over });
+const proj = (over = {}) => ({ id: 'plans-2027', name: 'PLANS 2027 paper', folder: null, deadline: '2027-01-15', roadmap: null, notes: '', archived: false, milestones: [ms()], ...over });
+const file = (projects = [proj()], extra = {}) => ({ version: 1, projects, ignoredFolders: [], ...extra });
+
+test('validate accepts the SPECS example and an empty file', () => {
+  assert.equal(validate(file()), null);
+  assert.equal(validate(emptyProjects()), null);
+  assert.equal(validate({ version: 1, projects: [] }), null, 'ignoredFolders may be missing');
+});
+
+test('validate is lenient where hand edits happen', () => {
+  assert.equal(validate(file([proj({ milestones: [ms({ done: true, doneAt: null })] })])), null);
+  assert.equal(validate(file([proj({ milestones: [ms({ start: undefined })] })])), null, 'end-only milestone');
+  assert.equal(validate(file([proj({ extra: { anything: 1 } })])), null, 'unknown fields allowed');
+});
+
+test('validate names the problem', () => {
+  const cases = [
+    [[], /JSON object/],
+    [{ version: 2, projects: [] }, /version/],
+    [file([proj({ id: 'Bad Id' })]), /Project 1 \("PLANS 2027 paper"\): id/],
+    [file([proj(), proj()]), /used twice/],
+    [file([proj({ name: ' ' })]), /name is required/],
+    [file([proj({ deadline: '2027-02-30' })]), /deadline/],
+    [file([proj({ milestones: [ms({ end: undefined })] })]), /milestone 1 \("Results"\): end/],
+    [file([proj({ milestones: [ms({ start: '2026-12-21' })] })]), /start is after end/],
+    [file([proj({ milestones: [ms(), ms()] })]), /used twice/],
+    [file([proj({ archived: 'yes' })]), /archived/],
+    [file([proj()], { ignoredFolders: [3] }), /ignoredFolders/],
+  ];
+  for (const [data, re] of cases) assert.match(validate(data) ?? 'VALID', re);
+});
+
+test('slugify folds accents and punctuation', () => {
+  assert.equal(slugify('Ação Física 2027!'), 'acao-fisica-2027');
+  assert.equal(slugify('  --PLANS  paper-- '), 'plans-paper');
+  assert.equal(slugify('???'), 'project');
+  assert.ok(slugify('x'.repeat(100)).length <= 48);
+});
+
+test('uniqueId adds -2, -3 on collision', () => {
+  assert.equal(uniqueId('a', new Set()), 'a');
+  assert.equal(uniqueId('a', new Set(['a', 'a-2'])), 'a-3');
+});
+
+test('cleanFolder uses forward slashes and requires an absolute path', () => {
+  assert.equal(cleanFolder('C:\\Data\\Masters\\'), 'C:/Data/Masters');
+  assert.equal(cleanFolder(''), null);
+  assert.equal(cleanFolder(null), null);
+  assert.throws(() => cleanFolder('relative/path'), ProjectError);
+});
+
+test('createProject builds the entry and a unique id', () => {
+  const a = createProject(emptyProjects(), { name: 'Momenta', folder: 'C:\\Data\\Claude\\momenta', roadmap: 'ROADMAP.md' });
+  assert.equal(a.id, 'momenta');
+  assert.deepEqual(a.data.projects[0], {
+    id: 'momenta', name: 'Momenta', folder: 'C:/Data/Claude/momenta', deadline: null, roadmap: 'ROADMAP.md',
+    notes: '', archived: false, milestones: [],
+  });
+  const b = createProject(a.data, { name: 'momenta', deadline: '2027-01-15', roadmap: 'ROADMAP.md' });
+  assert.equal(b.id, 'momenta-2');
+  assert.equal(b.data.projects[1].roadmap, null, 'no folder, no roadmap');
+  assert.equal(validate(b.data), null);
+  assert.throws(() => createProject(emptyProjects(), { name: '' }), /needs a name/);
+  assert.throws(() => createProject(emptyProjects(), { name: 'x', deadline: 'soon' }), /Deadline/);
+});
+
+test('updateProject changes allowed fields, keeps unknown ones, refuses the rest', () => {
+  const data = file([proj({ custom: 'keep me' })]);
+  const next = updateProject(data, 'plans-2027', { name: 'Renamed', notes: 'hi', archived: true, folder: 'C:/x', roadmap: 'GOALS.md' });
+  const p = next.projects[0];
+  assert.deepEqual([p.name, p.notes, p.archived, p.folder, p.roadmap, p.custom], ['Renamed', 'hi', true, 'C:/x', 'GOALS.md', 'keep me']);
+  assert.equal(p.id, 'plans-2027', 'id never changes');
+  assert.equal(data.projects[0].name, 'PLANS 2027 paper', 'input not mutated');
+  assert.equal(updateProject(next, 'plans-2027', { folder: null }).projects[0].roadmap, null, 'clearing the folder clears the roadmap');
+  assert.throws(() => updateProject(data, 'plans-2027', { id: 'x' }), /can't be changed/);
+  assert.throws(() => updateProject(data, 'plans-2027', { roadmap: '../x.md' }), /Roadmap/);
+  assert.throws(() => updateProject(data, 'nope', { name: 'x' }), /No project/);
+});
+
+test('deleteProject removes only that entry', () => {
+  const data = file([proj(), proj({ id: 'other', name: 'Other' })]);
+  assert.deepEqual(deleteProject(data, 'plans-2027').projects.map((p) => p.id), ['other']);
+});
+
+test('ignoreFolder stores the normalized path once', () => {
+  const a = ignoreFolder(emptyProjects(), 'C:\\Data\\Claude\\Majula');
+  const b = ignoreFolder(a, 'c:/data/claude/majula/');
+  assert.equal(b.ignoredFolders.length, 1);
+});
+
+test('projectDot: overdue, soon, or nothing', () => {
+  const today = '2026-12-03';
+  assert.equal(projectDot(proj({ deadline: null, milestones: [ms({ end: '2026-12-02' })] }), today), 'overdue');
+  assert.equal(projectDot(proj({ deadline: '2026-12-01', milestones: [] }), today), 'overdue');
+  assert.equal(projectDot(proj({ deadline: null, milestones: [ms({ end: '2026-12-10' })] }), today), 'soon');
+  assert.equal(projectDot(proj({ deadline: '2026-12-03', milestones: [] }), today), 'soon', 'due today is soon');
+  assert.equal(projectDot(proj({ deadline: null, milestones: [ms({ end: '2026-12-11' })] }), today), null);
+  assert.equal(projectDot(proj({ deadline: null, milestones: [ms({ end: '2026-11-01', done: true })] }), today), null, 'done milestones ignored');
+});
+
+test('suggestions: top-level folders in track roots with a roadmap, minus used and ignored', () => {
+  const g = (path) => ({ exists: true, path });
+  const state = {
+    roots: [{ path: 'C:/Code', mode: 'track' }, { path: 'C:/Tex', mode: 'watch' }],
+    repos: [
+      { root: 'C:/Code', dir: 'momenta', git: g('C:\\Code\\momenta') },
+      { root: 'C:/Code', dir: 'majula', git: g('C:/Code/majula') },
+      { root: 'C:/Code', dir: 'used', git: g('C:/Code/used') },
+      { root: 'C:/Code', dir: 'ignored', git: g('C:/Code/ignored') },
+      { root: 'C:/Code', dir: 'plain', git: g('C:/Code/plain') },
+      { root: 'C:/Code', dir: 'outer/nested', git: g('C:/Code/outer/nested') },
+      { root: 'C:/Code', dir: 'gone', git: { exists: false, path: 'C:/Code/gone' } },
+      { root: 'C:/Tex', dir: 'paper', git: g('C:/Tex/paper') },
+    ],
+  };
+  const data = file([proj({ folder: 'C:/Code/used' })], { ignoredFolders: ['c:/code/ignored'] });
+  const rootFile = (folder) => (folder.endsWith('plain') ? null : folder.endsWith('majula') ? 'ROADMAP.md' : 'KICKOFF.md');
+  assert.deepEqual(suggestions(state, data, rootFile), [
+    { folder: 'C:/Code/momenta', name: 'momenta', file: 'KICKOFF.md' },
+    { folder: 'C:/Code/majula', name: 'majula', file: 'ROADMAP.md' },
+  ]);
+});
