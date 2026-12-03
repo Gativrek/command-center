@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   validate, slugify, uniqueId, cleanFolder, createProject, updateProject, deleteProject, ignoreFolder,
   projectDot, suggestions, emptyProjects, ProjectError,
+  addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, newMilestoneId,
 } from '../lib/projects.js';
 
 const ms = (over = {}) => ({ id: 'm-0001', title: 'Results', start: '2026-12-01', end: '2026-12-20', done: false, doneAt: null, note: '', ...over });
@@ -127,4 +128,57 @@ test('suggestions: top-level folders in track roots with a roadmap, minus used a
     { folder: 'C:/Code/momenta', name: 'momenta', file: 'KICKOFF.md' },
     { folder: 'C:/Code/majula', name: 'majula', file: 'ROADMAP.md' },
   ]);
+});
+
+/* ── Milestones ──────────────────────────────────────────────────────────── */
+
+
+const seq = (...ids) => { let i = 0; return () => ids[i++]; };
+
+test('newMilestoneId is m- plus 4 hex and skips taken ids', () => {
+  assert.match(newMilestoneId(new Set()), /^m-[0-9a-f]{4}$/);
+  assert.equal(newMilestoneId(new Set(['m-aaaa']), seq('aaaa', 'bbbb')), 'm-bbbb');
+});
+
+test('addMilestone: end required, start optional, start <= end', () => {
+  const base = file([proj({ milestones: [ms({ id: 'm-aaaa' })] })]);
+  const a = addMilestone(base, 'plans-2027', { title: ' Draft ', end: '2026-12-20' }, { rand: seq('aaaa', '0b1c') });
+  assert.equal(a.id, 'm-0b1c');
+  assert.deepEqual(a.data.projects[0].milestones[1],
+    { id: 'm-0b1c', title: 'Draft', start: null, end: '2026-12-20', done: false, doneAt: null, note: '' });
+  assert.equal(validate(a.data), null);
+  assert.equal(base.projects[0].milestones.length, 1, 'input not mutated');
+  assert.throws(() => addMilestone(base, 'plans-2027', { title: 'x' }), /end date/);
+  assert.throws(() => addMilestone(base, 'plans-2027', { title: '', end: '2026-12-20' }), /title/);
+  assert.throws(() => addMilestone(base, 'plans-2027', { title: 'x', start: '2026-12-21', end: '2026-12-20' }), /Start must be/);
+  assert.throws(() => addMilestone(base, 'nope', { title: 'x', end: '2026-12-20' }), /No project/);
+});
+
+test('addMilestone works on a project without a milestones list', () => {
+  const base = file([proj({ milestones: undefined })]);
+  assert.equal(addMilestone(base, 'plans-2027', { title: 'x', end: '2026-12-20' }).data.projects[0].milestones.length, 1);
+});
+
+test('updateMilestone edits title, dates and note; keeps unknown fields; checks the span', () => {
+  const base = file([proj({ milestones: [ms({ custom: 1 })] })]);
+  const next = updateMilestone(base, 'plans-2027', 'm-0001', { title: 'Results v2', start: null, end: '2026-12-22', note: 'n' });
+  const m = next.projects[0].milestones[0];
+  assert.deepEqual([m.title, m.start, m.end, m.note, m.custom], ['Results v2', null, '2026-12-22', 'n', 1]);
+  assert.throws(() => updateMilestone(base, 'plans-2027', 'm-0001', { end: '2026-11-01' }), /Start must be/);
+  assert.throws(() => updateMilestone(base, 'plans-2027', 'm-0001', { done: true }), /can't be changed/);
+  assert.throws(() => updateMilestone(base, 'plans-2027', 'm-9999', { title: 'x' }), /No milestone/);
+});
+
+test('setMilestoneDone ticks with today and unticks clearing both', () => {
+  const base = file();
+  const ticked = setMilestoneDone(base, 'plans-2027', 'm-0001', true, '2026-12-03');
+  assert.deepEqual([ticked.projects[0].milestones[0].done, ticked.projects[0].milestones[0].doneAt], [true, '2026-12-03']);
+  const unticked = setMilestoneDone(ticked, 'plans-2027', 'm-0001', false);
+  assert.deepEqual([unticked.projects[0].milestones[0].done, unticked.projects[0].milestones[0].doneAt], [false, null]);
+  assert.throws(() => setMilestoneDone(base, 'plans-2027', 'm-0001', 'yes', '2026-12-03'), /true or false/);
+});
+
+test('deleteMilestone removes only that milestone', () => {
+  const base = file([proj({ milestones: [ms(), ms({ id: 'm-0002', title: 'Intro' })] })]);
+  assert.deepEqual(deleteMilestone(base, 'plans-2027', 'm-0001').projects[0].milestones.map((m) => m.id), ['m-0002']);
 });
