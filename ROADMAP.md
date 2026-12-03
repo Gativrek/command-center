@@ -13,7 +13,7 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 - [x] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
 - [ ] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5)
 - [ ] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
-- [ ] cli.js replaces `server.js --print`; `npm run state` output identical to v1
+- [x] cli.js replaces `server.js --print`; `npm run state` output identical to v1 (verified by diff against `server.js --print` on the same config.json, ignoring `generatedAt`)
 - [ ] Renderer uses `window.cc`; every v1 panel renders as before
 - [ ] Remove server.js and Command Center.cmd; update README (layout, how to run and package; drop the "no .exe" paragraph and the zero-dependency claims)
 - [ ] `npm run dist` builds the NSIS installer; the installed app starts from the Start menu
