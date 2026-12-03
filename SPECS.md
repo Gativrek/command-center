@@ -179,14 +179,15 @@ Name; folder path with an **Open folder** button (`shell.openPath`); deadline wi
 
 ### 6.2 Gantt
 
-`components/gantt.js`, SVG.
+`components/gantt.js`, SVG. Its layout math (range, date to x, row order, states) lives in `components/gantt-model.js`, which has no DOM access and is tested with `node --test` like `lib/`.
 
 - Rows: roadmap phases (section 7) in file order, then milestones sorted by `end`.
 - Milestone with `start` and `end`: a bar. With only `end`: a diamond.
 - States: done (muted), overdue (undone and `end` before today: warning colour), upcoming or in progress (accent).
 - Roadmap phase: done phases span first tick to last tick; a phase closed by a `CLOSED` marker without ticks is a diamond at its closed date; active phases span first tick to today with an open right edge; pending phases show the label only, greyed; a phase with no history shows the label and a small "no history" tag.
 - A vertical line for today and a labelled one for the deadline.
-- Range presets: 1M, 3M, 6M, All. Default 3M, placed so today sits at one third of the width. Week grid lines, month labels.
+- Range presets: 1M, 3M, 6M, All. 1M, 3M and 6M span 30, 91 and 182 days with today at one third of the width; All runs from the earliest date shown (milestone dates, the deadline, today) to the latest, with 7 days of margin on each side. Default 3M. The chosen preset is remembered per project (renderer local storage). Week grid lines, month labels.
+- Nothing silently disappears at the edges: a deadline outside the range gets an edge marker with its date; a bar that runs past an edge is clipped with an arrow; a milestone entirely outside the range keeps its row label and shows an edge arrow.
 - Hover shows title, dates and (for phases) checked/total. Clicking a milestone opens its edit row.
 
 ### 6.3 Milestones
