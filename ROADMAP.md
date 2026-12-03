@@ -21,10 +21,10 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 Done when: the installed app shows the same panels and numbers v1 showed for the same config.json, and the Needs a decision buttons and Undo still work.
 
 ### Phase 1: Navigation and heatmap
-- [ ] Sidebar and hash routes; v1 page moved to `#/shipping`; Overview placeholder; shortcuts (SPECS 4)
-- [ ] File watcher, refresh on focus and F5 (SPECS 3.5)
+- [x] Sidebar and hash routes; v1 page moved to `#/shipping`; Overview placeholder; shortcuts (SPECS 4) (later-phase entries hidden until they land)
+- [x] File watcher, refresh on focus and F5 (SPECS 3.5) (verified in a hidden run: rewriting config.json triggers a refresh; F5 refreshes)
 - [x] lib/heatmap.js with tests (SPECS 8.6)
-- [ ] Heatmap on Overview: All / Public toggle, totals, day tooltips
+- [x] Heatmap on Overview: All / Public toggle, totals, day tooltips (numbers match `npm run state -- --heatmap`; today's 16 commits in this remote-less repo show in All, not Public)
 
 Done when: a commit in any watched or tracked repo shows up in today's heatmap cell after F5, and Public excludes private repos.
 

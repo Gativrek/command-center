@@ -14,6 +14,7 @@ From the repository (Node 20+, git on PATH):
 npm install
 npm start           # open the app
 npm run state       # print the derived state as JSON and exit (no Electron needed)
+npm run state -- --heatmap   # heatmap totals and today's All/Public counts
 npm test            # node:test suites
 npm run dist        # build the per-user NSIS installer into dist/
 ```
@@ -99,7 +100,11 @@ The tradeoff was deliberate: a `readySince` field you have to remember to set is
 
 ## Editing
 
-Everything git can't know lives in `config.json`: repo intent, non-repo stalls, the ladder, research, writing. Edit the file and reopen the window; the config is re-read every time the state is built, so nothing is cached. (Live refresh on file change and F5 come in v2 Phase 1.)
+Everything git can't know lives in `config.json`: repo intent, non-repo stalls, the ladder, research, writing. Edit the file and the window refreshes by itself: the app watches `config.json` (and `projects.json`) and reloads when either changes. Git-derived numbers refresh when the window regains focus (at most every 30 s), on F5 or the Refresh button, and after any change the app makes.
+
+## Overview and shortcuts
+
+The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the v1 page). Overview shows a commit heatmap for the last 53 weeks across every git repo the app sees, with an **All / Public** toggle; Public counts only repos that Proof of work counts as published. Commits are filtered to your author email: `heatmapAuthorEmails` in settings, otherwise `git config --global user.email`. Heatmap results are cached in `%APPDATA%/Command Center/cache/`, which is safe to delete.
 
 ## Network
 
@@ -117,13 +122,18 @@ lib/derive.js        raw git + config → the state the page renders
 lib/store.js         atomic JSON writes with conflict detection
 lib/settings.js      settings.json and the data folder
 lib/decisions.js     the Needs a decision rules
+lib/heatmap.js       commit counts per day
+lib/watch.js         live refresh on config changes
+lib/dates.js         calendar-date helpers
 config.json          everything git can't know
-public/              the page
+public/              the page: app.js (shell), views/, components/
 assets/              app and installer icons
 test/                node:test suites
 ```
 
 v2 is specified in `SPECS.md` and tracked in `ROADMAP.md`.
+
+For automated checks during development, `CC_HIDDEN=1 npm start` runs the app without showing a window, with its own temporary profile, so it never touches or focuses a copy that is open.
 
 ## Not in v1
 
