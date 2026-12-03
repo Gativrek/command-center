@@ -84,6 +84,7 @@ Scripts: `start` = `electron .`, `dist` = `electron-builder --win nsis`, `state`
 - **`config.json` and `projects.json`** in `dataDir`. Default `dataDir`: `C:/Data/Claude/command-center`, where the `/cc` skill already edits `config.json`.
 - First run: if `settings.json` is missing and `config.json` exists in the default folder, use it silently. Otherwise show a setup screen with a folder picker.
 - `cli.js` resolves `dataDir` in this order: env `CC_DATA_DIR`, then `settings.json` at the path above, then the folder containing `cli.js`.
+- Development only: with `CC_HIDDEN=1` (unpackaged), the app shows no window, uses a temporary userData folder, and takes `dataDir` from `CC_DATA_DIR` when set, so automated checks never touch the real data.
 
 ### 3.2 config.json
 
@@ -116,13 +117,15 @@ Shape unchanged from v1. The app writes to it only through the v1 decide/undo ac
 Rules:
 
 - `id`: `[a-z0-9-]+`, unique, generated from `name` at creation (suffix `-2`, `-3` on collision), never changed afterwards.
-- `folder`: optional. Projects without a folder (a paper kept elsewhere) are valid.
+- `folder`: optional. Projects without a folder (a paper kept elsewhere) are valid. Stored as an absolute path with forward slashes; compared with `normPath`.
 - `deadline`: optional `YYYY-MM-DD`.
 - `roadmap`: path relative to `folder`, or `null`. Set to `"ROADMAP.md"` at creation when that file exists at the folder root.
 - `milestones[]`: `title` and `end` required; `start` optional (a milestone with only `end` is a single-date milestone); `start <= end`. Ticking sets `done: true` and `doneAt` to today; unticking clears both. Milestone `id` is `m-` plus 4 random hex characters, unique within the project.
 - Array order of `projects` is the sidebar order.
 - All dates are local calendar dates, `YYYY-MM-DD`, with no time and no timezone conversion. "Today" is the local date.
 - `ignoredFolders`: normalized paths declined in the suggestions banner (6.9).
+- Fields the app does not know, at any level, are kept unchanged on every save.
+- Validation is lenient where hand edits happen: `done` and `doneAt` are checked for type (boolean; date or null) but not against each other, so `done: true` with `doneAt: null` is valid.
 
 A missing `projects.json` is treated as `{ "version": 1, "projects": [], "ignoredFolders": [] }` and created on the first save. An invalid file (bad JSON or failing these rules) shows an error banner naming the problem, and project editing is disabled until it is fixed. The app never overwrites an invalid file.
 
@@ -134,7 +137,7 @@ A missing `projects.json` is treated as `{ "version": 1, "projects": [], "ignore
 - `write(path, data, baseVersion)` re-reads the file. If its version differs from `baseVersion`, it throws `ConflictError` and writes nothing. Otherwise it writes to `path.tmp` and renames over the original (as v1 does).
 - Output is pretty-printed with 2 spaces and a trailing newline, as v1, so diffs stay readable for the skill and for git.
 
-On `ConflictError` the renderer reloads the data, keeps the user's unsaved input in the form, and shows: "Changed outside the app. Your edit wasn't saved; review and save again."
+Every change the renderer asks for carries the `version` of `projects.json` (or `config.json`) it last read, and main passes it to `store.write` as `baseVersion`. On `ConflictError` the renderer reloads the data, keeps the user's unsaved input in the form, and shows: "Changed outside the app. Your edit wasn't saved; review and save again."
 
 ### 3.5 Live refresh
 
@@ -151,7 +154,7 @@ Left sidebar:
 
 - **Overview** (default, `#/overview`)
 - **Shipping** (`#/shipping`)
-- divider, then **projects** (non-archived, in `projects.json` order, `#/p/<id>`), each with a status dot: red if anything is overdue, amber if a milestone or the deadline falls within 7 days, neutral otherwise
+- divider, then **projects** (non-archived, in `projects.json` order, `#/p/<id>`), each with a status dot: red if anything is overdue, amber if a milestone or the deadline falls within 7 days, neutral otherwise. Main computes the dot (in `lib/projects.js`) and sends it with the projects; the renderer does not repeat the rule
 - **+ New project**
 - at the bottom: **Ask Claude** (opens the panel, section 9), **Settings** (`#/settings`), and an **Archived** disclosure listing archived projects
 
@@ -196,6 +199,7 @@ A list under the Gantt, sorted by `end`: inline add (title, optional start, end)
 - Shown as sub-tabs, rendered with `marked` and sanitized with `DOMPurify`. Read-only. **Open in editor** calls `shell.openPath` on the file.
 - Links: a relative link to another `.md` inside the folder opens in the viewer; `https:` opens externally; anything else is inert.
 - Files over 2 MB are not rendered; the tab offers Open in editor instead.
+- Images are not loaded (CSP allows only the app's own images): each `<img>` is replaced by its alt text as `[image: alt]`.
 - IPC `docs.read(projectId, relPath)`: main resolves `relPath` against the project folder, takes the real path, and rejects it unless it is inside the folder's real path and ends in `.md`.
 
 ### 6.5 Roadmap progress
@@ -216,7 +220,7 @@ A modal: name (required), folder (optional, folder picker), deadline (optional).
 
 ### 6.9 Suggestions
 
-At the top of Overview: "N folders have a roadmap but no project." Candidates are top-level project folders found by v1 discovery in **track** roots that contain `ROADMAP.md` or `KICKOFF.md`, minus folders already used by a project and minus `ignoredFolders`. Show at most 5, each with **Add** (opens 6.8 prefilled) and **Ignore** (adds to `ignoredFolders`).
+At the top of Overview: "N folders have a roadmap but no project." Candidates are top-level project folders (directly under the root; nested repos are not candidates) found by v1 discovery in **track** roots that contain `ROADMAP.md` or `KICKOFF.md`, minus folders already used by a project and minus `ignoredFolders`. Show at most 5, each with **Add** (opens 6.8 prefilled) and **Ignore** (adds to `ignoredFolders`).
 
 ## 7. Roadmap parsing — `lib/roadmap.js`
 
