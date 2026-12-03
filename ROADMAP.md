@@ -23,7 +23,7 @@ Done when: the installed app shows the same panels and numbers v1 showed for the
 ### Phase 1: Navigation and heatmap
 - [ ] Sidebar and hash routes; v1 page moved to `#/shipping`; Overview placeholder; shortcuts (SPECS 4)
 - [ ] File watcher, refresh on focus and F5 (SPECS 3.5)
-- [ ] lib/heatmap.js with tests (SPECS 8.6)
+- [x] lib/heatmap.js with tests (SPECS 8.6)
 - [ ] Heatmap on Overview: All / Public toggle, totals, day tooltips
 
 Done when: a commit in any watched or tracked repo shows up in today's heatmap cell after F5, and Public excludes private repos.
