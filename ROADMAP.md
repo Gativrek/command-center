@@ -1,0 +1,79 @@
+# Roadmap
+
+Work path for v2, derived from `SPECS.md`. Each phase ends in something Gabriel can run. A phase is done when its checkboxes are ticked, `npm test` passes, and its "Done when" check holds.
+
+This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and `- [ ]` / `- [x]` items exactly in this form.
+
+## v2.0: "Desktop command center"
+
+### Phase 0: Baseline and Electron shell
+- [ ] `git init`, `.gitignore` (`node_modules/`, `dist/`, `*.tmp`), commit v1 unchanged as `chore: v1 baseline`
+- [ ] package.json: add electron, electron-builder, marked, dompurify; scripts start, dist, state, test (SPECS 2.3, 2.4)
+- [ ] main.js: window, single-instance lock, remembered window bounds, security settings and CSP (SPECS 2.2)
+- [ ] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5)
+- [ ] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
+- [ ] cli.js replaces `server.js --print`; `npm run state` output identical to v1
+- [ ] Renderer uses `window.cc`; every v1 panel renders as before
+- [ ] Remove server.js and Command Center.cmd; update README (layout, how to run and package; drop the "no .exe" paragraph and the zero-dependency claims)
+- [ ] `npm run dist` builds the NSIS installer; the installed app starts from the Start menu
+
+Done when: the installed app shows the same panels and numbers v1 showed for the same config.json, and the Needs a decision buttons and Undo still work.
+
+### Phase 1: Navigation and heatmap
+- [ ] Sidebar and hash routes; v1 page moved to `#/shipping`; Overview placeholder; shortcuts (SPECS 4)
+- [ ] File watcher, refresh on focus and F5 (SPECS 3.5)
+- [ ] lib/heatmap.js with tests (SPECS 8.6)
+- [ ] Heatmap on Overview: All / Public toggle, totals, day tooltips
+
+Done when: a commit in any watched or tracked repo shows up in today's heatmap cell after F5, and Public excludes private repos.
+
+### Phase 2: Projects
+- [ ] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
+- [ ] lib/projects.js: validation and id generation, with tests (SPECS 3.3)
+- [ ] IPC for project create, update, archive, delete; docs.read with the path guard and its tests (SPECS 6.4)
+- [ ] New project modal and Edit project (SPECS 6.7, 6.8)
+- [ ] Project view: header, notes, docs viewer (SPECS 6.1, 6.4, 6.6)
+- [ ] Sidebar project list with status dots and the Archived disclosure (SPECS 4)
+- [ ] Suggestions banner with Add and Ignore (SPECS 6.9)
+
+Done when: Gabriel creates a project without a folder (a paper) and one from a suggestion (Momenta), and a hand edit of projects.json while the app is open appears without a restart and makes a stale form save fail with the conflict message.
+
+### Phase 3: Milestones and Gantt
+- [ ] Milestone list: add, edit, delete, tick, untick (SPECS 6.3)
+- [ ] components/gantt.js: milestone bars and diamonds, today and deadline lines, range presets (SPECS 6.2)
+- [ ] Done, overdue and upcoming styles in light and dark themes
+
+Done when: a paper project with four milestones and a deadline reads correctly at 1M, 3M and 6M, and ticking a milestone moves it to the done style at once.
+
+### Phase 4: Roadmap parsing and history
+- [ ] Copy the current ROADMAP.md of majula, momenta-excitantia-et-aura and projeto-veiculos into `test/fixtures/roadmaps/` (SPECS 7.1)
+- [ ] lib/roadmap.js parse, with fixture tests (SPECS 7.1)
+- [ ] Tick history from git, with synthetic-repo tests (SPECS 7.2, 12)
+- [ ] History cache (SPECS 3.6)
+- [ ] Phases in the Gantt and the roadmap progress list (SPECS 6.2, 6.5)
+
+Done when: Momenta's view shows its finished phases as dated bars from real tick dates and Phase 7 as pending, and Majula's closed phases sit at their CLOSED dates.
+
+### Phase 5: Overview
+- [ ] Next steps, with ordering tests (SPECS 8.2)
+- [ ] Timeline with lane packing, with tests (SPECS 8.3)
+- [ ] Workload strip, with counting tests (SPECS 8.4)
+- [ ] Month calendar (SPECS 8.5)
+
+Done when: with milestones in at least three projects, a week holding three or more of them shows the warning colour, and clicking any item on the timeline or calendar opens its project.
+
+### Phase 6: Ask Claude
+- [ ] lib/claude.js: command resolution on Windows, arguments, prompt on stdin, `--resume`, timeout, Stop (SPECS 9.3, 9.6)
+- [ ] Snapshot, validation, restore and Undo, tested against a fake `claude` script (SPECS 9.4, 12)
+- [ ] Chat panel (SPECS 9.2, 9.5)
+- [ ] Settings view (SPECS 10)
+
+Done when: in the app, `/cc` asks about writing, Gabriel answers in the panel, config.json changes, the Shipping view updates by itself, and Undo restores the previous file.
+
+### Phase 7: Skill update and polish
+- [ ] Update the `/cc` skill per SPECS 11, after showing Gabriel the diff
+- [ ] Empty and error states: no projects, folder missing, invalid projects.json, git missing, Claude CLI missing
+- [ ] Performance check against SPECS 12
+- [ ] Final README pass; tag `v2.0.0`
+
+Done when: a fresh install on this machine, using the existing config.json, needs no step beyond the installer.

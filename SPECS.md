@@ -1,0 +1,392 @@
+# SPECS — Command Center v2
+
+Version 0.1, 2026-12-03. Source of truth for v2. v1 behavior not mentioned here is unchanged and is described in `README.md`.
+
+---
+
+## 0. Scope
+
+v2 turns the localhost dashboard into a Windows desktop app and adds project tracking.
+
+**In scope**
+
+- Electron app, installed per user, launched from the Start menu.
+- **Overview**: next steps, a timeline of every project's milestones with a weekly workload strip, a month calendar, and a commit heatmap.
+- **Shipping**: the v1 page (Last mile, Proof of work, the ladder, research, watched roots, all repos), unchanged.
+- **Project views**, one per project Gabriel creates in-app: Gantt, milestones, roadmap progress, rendered docs, notes.
+- **In-app editing** of projects and milestones.
+- **Ask Claude**: a chat panel that runs the `/cc` skill (or a free-form request) through the Claude Code CLI to edit `config.json` and `projects.json`.
+
+**Not in scope for v2**
+
+Google Calendar or any external calendar. Dependencies between milestones. Editing or ticking roadmap files. Forms for `config.json` sections (those go through Ask Claude or a hand edit). Sync between machines. macOS or Linux builds. Auto-update. Any GitHub write action.
+
+## 1. Principles (carried over from v1)
+
+1. **Derived beats declared.** Anything git can tell, git tells. A field the user must remember to set is a field that rots; v2 adds declared data (milestones, deadlines) only where nothing can derive it.
+2. **Report-only toward git.** The app reads repositories; it never changes them.
+3. **The config is the human's.** `config.json` keeps its shape so the `/cc` skill and hand edits keep working.
+4. **Honest metrics.** Public and private activity are never blended where the number claims to measure visibility.
+
+## 2. Architecture
+
+### 2.1 Layout
+
+```
+main.js              Electron main (ESM): window, IPC handlers, file watching
+preload.cjs          bridge exposed as window.cc (CommonJS: sandboxed preloads can't be ESM)
+cli.js               `npm run state`: prints buildState JSON (replaces server.js --print)
+lib/                 plain Node ESM, no Electron imports, so cli.js and tests run without Electron
+  git.js derive.js   v1, kept
+  store.js           versioned atomic JSON IO (3.4)
+  settings.js        settings.json and data-folder resolution (3.1)
+  projects.js        projects.json validation, ids, queries (3.3)
+  roadmap.js         roadmap parsing and tick history (7)
+  heatmap.js         commit counts per day (8.6)
+  overview.js        next steps, timeline lanes, workload (8)
+  claude.js          Claude Code runner (9)
+public/
+  index.html style.css app.js (router, shell)
+  views/  overview.js shipping.js project.js settings.js
+  components/  gantt.js timeline.js calendar.js heatmap.js chat.js modal.js
+assets/              icons (exist)
+test/                node:test suites and fixtures
+```
+
+`server.js` and `Command Center.cmd` are removed once Electron reaches parity (ROADMAP Phase 0).
+
+### 2.2 Security
+
+- `BrowserWindow` web preferences: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
+- CSP meta tag: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:`.
+- Navigation blocked (`will-navigate` prevented, `setWindowOpenHandler` denies). External `https:` links open through `shell.openExternal`; nothing else opens.
+- Every IPC handler validates its arguments: types, known project ids, and for file reads, a resolved real path inside the project folder (6.4).
+- Single-instance lock: a second launch focuses the existing window.
+
+### 2.3 Dependencies
+
+Approved: `electron` (current stable at scaffold time), `electron-builder`, `marked`, `dompurify`. No UI framework, bundler, chart library or date library: the Gantt, timeline, calendar and heatmap are hand-written SVG or CSS grid.
+
+### 2.4 Packaging
+
+`electron-builder`, Windows NSIS target, per-user install (no admin), Start-menu and desktop shortcuts, icon `assets/command-center.ico`, asar on. Product name "Command Center", appId `io.github.gativrek.commandcenter`.
+
+Scripts: `start` = `electron .`, `dist` = `electron-builder --win nsis`, `state` = `node cli.js`, `test` = `node --test`.
+
+## 3. Data
+
+### 3.1 Where files live
+
+- **`settings.json`** in `app.getPath('userData')` (`%APPDATA%/Command Center/`). App preferences only (section 10), including `dataDir`.
+- **`config.json` and `projects.json`** in `dataDir`. Default `dataDir`: `C:/Data/Claude/command-center`, where the `/cc` skill already edits `config.json`.
+- First run: if `settings.json` is missing and `config.json` exists in the default folder, use it silently. Otherwise show a setup screen with a folder picker.
+- `cli.js` resolves `dataDir` in this order: env `CC_DATA_DIR`, then `settings.json` at the path above, then the folder containing `cli.js`.
+
+### 3.2 config.json
+
+Shape unchanged from v1. The app writes to it only through the v1 decide/undo actions (section 5) and through Ask Claude (section 9). No new fields in v2.
+
+### 3.3 projects.json
+
+```json
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "plans-2027",
+      "name": "PLANS 2027 paper",
+      "folder": "C:/Data/Masters/plans-2027",
+      "deadline": "2027-01-15",
+      "roadmap": null,
+      "notes": "",
+      "archived": false,
+      "milestones": [
+        { "id": "m-7f3a", "title": "Results section", "start": "2026-12-01", "end": "2026-12-20",
+          "done": false, "doneAt": null, "note": "" }
+      ]
+    }
+  ],
+  "ignoredFolders": []
+}
+```
+
+Rules:
+
+- `id`: `[a-z0-9-]+`, unique, generated from `name` at creation (suffix `-2`, `-3` on collision), never changed afterwards.
+- `folder`: optional. Projects without a folder (a paper kept elsewhere) are valid.
+- `deadline`: optional `YYYY-MM-DD`.
+- `roadmap`: path relative to `folder`, or `null`. Set to `"ROADMAP.md"` at creation when that file exists at the folder root.
+- `milestones[]`: `title` and `end` required; `start` optional (a milestone with only `end` is a single-date milestone); `start <= end`. Ticking sets `done: true` and `doneAt` to today; unticking clears both. Milestone `id` is `m-` plus 4 random hex characters, unique within the project.
+- Array order of `projects` is the sidebar order.
+- All dates are local calendar dates, `YYYY-MM-DD`, with no time and no timezone conversion. "Today" is the local date.
+- `ignoredFolders`: normalized paths declined in the suggestions banner (6.9).
+
+A missing `projects.json` is treated as `{ "version": 1, "projects": [], "ignoredFolders": [] }` and created on the first save. An invalid file (bad JSON or failing these rules) shows an error banner naming the problem, and project editing is disabled until it is fixed. The app never overwrites an invalid file.
+
+### 3.4 Writes and conflicts
+
+`lib/store.js` owns all JSON file IO.
+
+- `read(path)` returns `{ data, version }`; `version` is the SHA-1 of the file bytes.
+- `write(path, data, baseVersion)` re-reads the file. If its version differs from `baseVersion`, it throws `ConflictError` and writes nothing. Otherwise it writes to `path.tmp` and renames over the original (as v1 does).
+- Output is pretty-printed with 2 spaces and a trailing newline, as v1, so diffs stay readable for the skill and for git.
+
+On `ConflictError` the renderer reloads the data, keeps the user's unsaved input in the form, and shows: "Changed outside the app. Your edit wasn't saved; review and save again."
+
+### 3.5 Live refresh
+
+- Watch `dataDir` with `fs.watch`, filtered to `config.json` and `projects.json`, debounced 250 ms. On change, main sends `cc:changed` and the renderer re-fetches.
+- Derived state (git, roadmaps) refreshes on window focus (at most once per 30 s), on F5, and after any app write.
+
+### 3.6 Cache
+
+`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha::roadmap blob sha` (7.2). Heatmap results cached per repo, keyed by HEAD sha (8.6). The cache can be deleted at any time without losing anything.
+
+## 4. Navigation
+
+Left sidebar:
+
+- **Overview** (default, `#/overview`)
+- **Shipping** (`#/shipping`)
+- divider, then **projects** (non-archived, in `projects.json` order, `#/p/<id>`), each with a status dot: red if anything is overdue, amber if a milestone or the deadline falls within 7 days, neutral otherwise
+- **+ New project**
+- at the bottom: **Ask Claude** (opens the panel, section 9), **Settings** (`#/settings`), and an **Archived** disclosure listing archived projects
+
+Shortcuts: Ctrl+1 Overview, Ctrl+2 Shipping, Ctrl+K Ask Claude, F5 refresh.
+
+Visual style continues v1 (`style.css`, light and dark themes, the theme toggle).
+
+## 5. Shipping view
+
+The v1 page, moved to its own route. Port the v1 render functions from `public/app.js` into `views/shipping.js` without changing what they show. The v1 HTTP endpoints become IPC calls with the same validation, minus the Origin check (there is no HTTP server anymore):
+
+- `state.get()` → `buildState(config)`
+- `decide({ root, dir, decision })` and `undo({ root, dir })`: same rules as v1 `handleDecide` / `handleUndo`, written through `store.write` (3.4).
+
+## 6. Project view
+
+### 6.1 Header
+
+Name; folder path with an **Open folder** button (`shell.openPath`); deadline with a countdown ("in 23 days", "today", "overdue by 4 days"); if the folder is a git repo, one line from v1 `readProject`: branch, days since last commit, commits ahead, uncommitted changes. An **Edit** button opens 6.7.
+
+### 6.2 Gantt
+
+`components/gantt.js`, SVG.
+
+- Rows: roadmap phases (section 7) in file order, then milestones sorted by `end`.
+- Milestone with `start` and `end`: a bar. With only `end`: a diamond.
+- States: done (muted), overdue (undone and `end` before today: warning colour), upcoming or in progress (accent).
+- Roadmap phase: done phases span first tick to last tick; a phase closed by a `CLOSED` marker without ticks is a diamond at its closed date; active phases span first tick to today with an open right edge; pending phases show the label only, greyed; a phase with no history shows the label and a small "no history" tag.
+- A vertical line for today and a labelled one for the deadline.
+- Range presets: 1M, 3M, 6M, All. Default 3M, placed so today sits at one third of the width. Week grid lines, month labels.
+- Hover shows title, dates and (for phases) checked/total. Clicking a milestone opens its edit row.
+
+### 6.3 Milestones
+
+A list under the Gantt, sorted by `end`: inline add (title, optional start, end), edit, delete (with confirmation), tick and untick. Each action is one `store.write`.
+
+### 6.4 Docs
+
+- Detected at the folder root, case-insensitive, shown in this order when present: `README.md`, `KICKOFF.md`, `GOALS.md`, `SPECS.md`, `ROADMAP.md`, `PROGRESS.md`, `DECISIONS.md`, `CLAUDE.md`.
+- Shown as sub-tabs, rendered with `marked` and sanitized with `DOMPurify`. Read-only. **Open in editor** calls `shell.openPath` on the file.
+- Links: a relative link to another `.md` inside the folder opens in the viewer; `https:` opens externally; anything else is inert.
+- Files over 2 MB are not rendered; the tab offers Open in editor instead.
+- IPC `docs.read(projectId, relPath)`: main resolves `relPath` against the project folder, takes the real path, and rejects it unless it is inside the folder's real path and ends in `.md`.
+
+### 6.5 Roadmap progress
+
+When the project has a roadmap: a list of phases with a checked/total bar and status, each expandable into its read-only checklist. Groups (7.1) are subheadings.
+
+### 6.6 Notes
+
+A plain textarea, saved on blur.
+
+### 6.7 Edit project
+
+Name, folder (folder picker, or clear), deadline (or clear), roadmap file (dropdown of `.md` files at the folder root, plus None), **Archive** / **Unarchive**, **Delete** (confirmation; removes the entry only, never files). `id` is not editable.
+
+### 6.8 New project
+
+A modal: name (required), folder (optional, folder picker), deadline (optional). Creates the entry (3.3) and opens the project view.
+
+### 6.9 Suggestions
+
+At the top of Overview: "N folders have a roadmap but no project." Candidates are top-level project folders found by v1 discovery in **track** roots that contain `ROADMAP.md` or `KICKOFF.md`, minus folders already used by a project and minus `ignoredFolders`. Show at most 5, each with **Add** (opens 6.8 prefilled) and **Ignore** (adds to `ignoredFolders`).
+
+## 7. Roadmap parsing — `lib/roadmap.js`
+
+### 7.1 Parse
+
+`parse(text)` returns phases. Line-based; lines inside fenced code blocks are ignored.
+
+- Heading: `^(#{1,6})\s+(.*)$`.
+- Checkbox item: `^\s*[-*+]\s+\[([ xX])\]\s+(.*)$`. Every checkbox, at any indent, is an item. It belongs to the nearest heading above it.
+- A heading is a **phase** if at least one item belongs to it, or if its text contains a closed marker: `\b(?:CLOSED|DONE)\s+(\d{4}-\d{2}-\d{2})\b` (case-insensitive).
+- A phase's **group** is the nearest heading above it with a lower level that is not itself a phase (for example `## v1.0: "Plays my library"` above `### Phase 0: Scaffold`).
+- Phase object: `{ key, title, group, items: [{ text, checked, line }], closedAt }`. `title` is the heading text without the closed marker and trailing dashes or spaces. `key` is `title` lower-cased with whitespace collapsed.
+- Status: `done` if `closedAt` is set or every item is checked (at least one item); `active` if some are checked; `pending` otherwise.
+
+The three roadmap styles in use at kickoff, which the fixtures must cover:
+
+| Project | Style | Expected |
+|---|---|---|
+| majula | `## Phase N — Title — CLOSED YYYY-MM-DD`, plain bullets, no checkboxes | Phases with `closedAt`, no items, all done |
+| momenta-excitantia-et-aura | `## v1.0` group, `### Phase N: Title`, checkboxes | Phases 0–7 under group v1.0 |
+| projeto-veiculos | `## Phase N — Title`, checkboxes | Phases 0–8 |
+
+Ephemeris keeps its roadmap in `GOALS.md` and progress in `PROGRESS.md` tables. That format is not parsed; Ephemeris gets manual milestones.
+
+### 7.2 Tick history from git
+
+One git call per project:
+
+```
+git -C <folder> log --follow --no-color --unified=0 -p --format=%x1e%H%x1f%as -- <roadmap>
+```
+
+Reverse the commits in JS (do not combine `--follow` with `--reverse`). Use the author date.
+
+For each commit, take the removed and added lines that are checkbox items. Compare texts after normalizing (trim, collapse whitespace, lower-case). Similarity is the length of the common prefix divided by the length of the shorter text. Two lines **match** if their normalized texts are equal or their similarity is at least 0.6. Claude Code often appends a verification note when it ticks an item, so ticks routinely change the text.
+
+- Removed `[ ]` matched to an added `[x]`: a **tick** on that date.
+- An added `[x]` with no match: an item added already done; counts as a tick on that date.
+- Removed `[x]` matched to an added `[ ]`: an **untick**.
+- Removed `[x]` matched to an added `[x]`: a text edit; the item keeps its tick date.
+
+Each current checked item gets the date of its latest tick, found by matching its text against the history (exact match first, then similarity of at least 0.6); otherwise it has no date.
+
+Phase dates: `start` is the earliest item tick date; `end` is the latest item tick date when the phase is done, or `closedAt` for closed-marker phases.
+
+If the folder is not a repo, the file is untracked, or git fails, history is `null`; parsing still works and the Gantt shows "no history".
+
+Cache as in 3.6.
+
+## 8. Overview
+
+Top to bottom: suggestions (6.9), next steps, timeline with workload strip, calendar, heatmap.
+
+### 8.1 Data
+
+`lib/overview.js` builds everything from `projects.json`, parsed roadmaps and today's date. Archived projects are excluded everywhere in Overview.
+
+### 8.2 Next steps
+
+One card per project, sorted: anything overdue first; then by the nearest upcoming date (earliest undone milestone `end`, or the deadline); then undated projects by most recent git activity.
+
+A card shows: the project name; the next milestone (earliest `end` among undone) with due text; the roadmap's next item (the first unchecked item in the first phase that is not done, with the phase title and checked/total); the deadline countdown. Clicking opens the project. Projects with nothing pending collapse into a "Nothing scheduled" line at the bottom.
+
+### 8.3 Timeline
+
+Milestones from every project as bars on one time axis: undone milestones, plus done ones whose `end` falls within the last 14 days. One lane per project, with sub-lanes when bars overlap. Deadlines are markers; today is a line. Default range: today minus 2 weeks to today plus 12 weeks; presets 1M, 3M, 6M. Roadmap phases do not appear here: they have no planned dates.
+
+### 8.4 Workload strip
+
+Under the timeline, aligned with it, one cell per ISO week (Monday–Sunday). The cell's count is the number of undone milestones whose span intersects the week (a milestone with only `end` counts in its `end` week) plus deadlines falling in that week. Colour scale: 0, 1, 2, and from `workloadWarn` (settings, default 3) a warning colour. Hover lists the items counted.
+
+### 8.5 Calendar
+
+A month grid, weeks starting Monday. Milestones with a span are drawn as bars across their days; single-date milestones and deadlines are chips. Previous, next and today buttons. Clicking an item opens its project. Project data only.
+
+### 8.6 Commit heatmap
+
+- 53 weeks of days, columns are weeks and rows Monday to Sunday (GitHub layout).
+- Repositories: every git repo in `buildState` (declared, inferred, undeclared and watched), plus project folders outside every root, de-duplicated by `normPath`.
+- Per repo: `git -C <repo> log --no-merges --since=<365 days ago> --format=%as%x09%ae` (HEAD only).
+- Author filter: `settings.heatmapAuthorEmails` if set, otherwise `git config --global user.email`, otherwise no filter.
+- Toggle **All / Public**. Public counts only repos that v1's proof-of-work counts as published (`isPublished` and not `visibility: "private"`).
+- Totals above the grid: commits in range, current streak (consecutive days up to today or yesterday), busiest day. Tooltip per day: date and count.
+- Cached per repo (3.6); repos are read with v1's concurrency limit.
+
+## 9. Ask Claude — `lib/claude.js` and `components/chat.js`
+
+### 9.1 Purpose
+
+Run the `/cc` skill, or a free-form request, from inside the app, so edits to `config.json` and `projects.json` happen without a terminal. Multi-turn, because the skill asks questions.
+
+### 9.2 Panel
+
+A drawer on the right (Ctrl+K). Shows the conversation (Gabriel's messages, and Claude's replies rendered with `marked` + `DOMPurify`), an input box, **Send**, **Stop**, **New conversation**, and after each turn a **Changes** line with **Undo** (9.4). A **Use /cc** toggle, on by default.
+
+### 9.3 Running a turn
+
+- Command: `settings.claude.command` (default `claude`). On Windows, resolve it with `where`. If it resolves to a `.exe`, spawn with `shell: false`. If it resolves to a `.cmd` shim, Node refuses to spawn it without a shell: spawn with `shell: true`, where every argument is an app-controlled string with paths quoted, and the user's text never appears in the arguments.
+- Working directory: `dataDir`.
+- Arguments:
+  - `-p --output-format json`
+  - `--allowedTools "Read,Edit(./config.json),Edit(./projects.json)"` (paths relative to the working directory)
+  - `--append-system-prompt "<in-app prompt>"` (below)
+  - `--resume <session_id>` on every turn after the first, using `session_id` from the previous turn's JSON
+- **Prompt on stdin.** First turn: `"/cc "` + the user's text when Use /cc is on, otherwise the text alone; then a blank line and the current state as `<state>{buildState JSON}</state>`. Later turns: the user's text only.
+- In-app prompt text:
+
+  > You are running inside the Command Center desktop app, not a terminal. The derived state is attached to the first message as JSON; do not run commands to get it. AskUserQuestion is not available: ask your questions as plain text and end your turn; the answer arrives as the next message. Do not launch or restart the app; it reloads by itself when config.json or projects.json changes. Edit only config.json and projects.json.
+
+- Claude Code in `-p` mode denies tool calls that need approval and are not allowed, so Bash and web tools are unavailable without further flags. At implementation time, verify the flag names and the permission-rule syntax for `Edit(...)` paths against the current Claude Code CLI reference, and update this section if they differ.
+
+### 9.4 Safety net
+
+- Before spawning, snapshot the bytes of both files.
+- After the process exits, re-read both. If either is invalid JSON, or `projects.json` fails 3.3, restore both snapshots and show: "Claude's edit was invalid and was undone: <reason>."
+- If they are valid and changed, show a Changes line: which file, which top-level keys changed, lines added and removed. **Undo** restores the snapshots only if both files still equal their post-turn bytes; otherwise it refuses with "Changed since; undo by hand or ask Claude".
+- Successful changes trigger the normal refresh (3.5).
+
+### 9.5 Output
+
+Show `result` from the JSON output as Claude's reply. Show `total_cost_usd` in small text labelled as an estimate. On a non-zero exit or `is_error`, show the result text, or the last 20 lines of stderr.
+
+### 9.6 Limits
+
+- One run at a time; the input is locked while a turn runs. The rest of the app stays usable (3.4 handles conflicts).
+- Timeout `settings.claude.timeoutSec` (default 300). **Stop** and timeouts kill the process tree (`taskkill /pid <pid> /T /F` on Windows). The conversation can continue afterwards with `--resume`.
+- If the command can't be resolved, the panel shows "Claude Code CLI not found" with a link to Settings, and Send is disabled.
+
+## 10. Settings view
+
+Stored in `settings.json`:
+
+| Key | Default | Purpose |
+|---|---|---|
+| `dataDir` | `C:/Data/Claude/command-center` | Where `config.json` and `projects.json` live (3.1) |
+| `claude.command` | `claude` | CLI command or full path (9.3) |
+| `claude.useCc` | `true` | Default of the Use /cc toggle |
+| `claude.timeoutSec` | `300` | Turn timeout (9.6) |
+| `workloadWarn` | `3` | Workload warning threshold (8.4) |
+| `heatmapAuthorEmails` | `[]` | Heatmap author filter (8.6) |
+| `windowBounds` | none | Remembered window size and position |
+
+The Settings view edits all of these except `windowBounds`.
+
+## 11. `/cc` skill update
+
+Applied in ROADMAP Phase 7 to Gabriel's `/cc` skill (`~/.claude/skills/cc/SKILL.md`). Show him the diff before writing it.
+
+- Replace the "zero-dependency Node app: `npm start` → localhost" description with the desktop app.
+- Step 1 stays `npm run state` (now `cli.js`) for terminal runs. Add a "Running inside the app" section: state arrives attached, AskUserQuestion is unavailable so questions are plain text, no commands, no launching.
+- Step 4: the file is `<dataDir>/config.json` (default unchanged). Add the `projects.json` shape.
+- New step 3c, **deadlines**: every run, list milestones that are overdue or due within 14 days, ask which are done or should move, and write the answers to `projects.json`. Never invent a date.
+- Step 5 (launch): replace `preview_start` and the `launch.json` note with "open Command Center from the Start menu; in development, `npm start`".
+
+## 12. Testing and performance
+
+`node --test` suites:
+
+- roadmap parse against the three fixtures (7.1)
+- tick history on synthetic repos built in a temp folder by the test helper, with commits dated through `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`; cases: plain tick, tick with appended note, untick, item added already done, several ticks in one commit, file renamed
+- `projects.json` validation and id generation
+- store conflict detection
+- next-step ordering, workload counts (week boundaries, end-only milestones), timeline lane packing
+- heatmap aggregation, author filter and public filter
+- the docs path guard (`..`, absolute paths, symlinks, non-`.md`)
+- the Claude runner against a fake `claude` script (a Node script that reads stdin, edits or corrupts the files, and prints a JSON result): valid edit, invalid edit restored, undo, undo refused after a later change, timeout
+
+Performance, with the roots configured at kickoff (around 40 projects): Overview first paint within 1.5 s with a warm cache; cold roadmap history within 3 s.
+
+## 13. Defaults chosen by the spec author
+
+Gabriel may override any of these; the agent must not change them without asking.
+
+- NSIS installer rather than a portable .exe (a portable build unpacks on every launch and has no Start-menu entry).
+- A sidebar rather than a tab strip (it scales to many projects).
+- Heatmap counts HEAD only, not all branches.
+- `workloadWarn` is 3.
+- `config.json` and `projects.json` stay in the repository folder and are tracked by git, which gives them a history.

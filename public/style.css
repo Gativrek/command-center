@@ -1,0 +1,628 @@
+/* ── Tokens ────────────────────────────────────────────────────────────────
+   Neutrals are biased toward the accent's hue (cool slate, ~205°) rather than
+   pure grey. Semantic colours are deliberately NOT the accent, so "needs
+   attention" never reads as "branded". */
+
+:root {
+  --ground:      #eceff2;
+  --panel:       #f7f9fa;
+  --panel-quiet: #f2f5f7;
+  --line:        #d3dbe1;
+  --line-soft:   #e2e8ed;
+  --grid:        #d8e0e6;
+
+  --ink:         #131a20;
+  --ink-mid:     #4a5964;
+  --ink-dim:     #7b8b96;
+
+  --accent:      #0f7a8a;
+  --accent-soft: #d7ebee;
+
+  --stall:       #a8442f;
+  --stall-soft:  #f6e2dd;
+  --ok:          #2c7350;
+  --ok-soft:     #dceee4;
+  --hold:        #8a6410;
+  --hold-soft:   #f4ead2;
+
+  --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  --radius: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground:      #0e1418;
+    --panel:       #151d23;
+    --panel-quiet: #121a20;
+    --line:        #2b373f;
+    --line-soft:   #222d34;
+    --grid:        #1e282f;
+
+    --ink:         #e4ebf0;
+    --ink-mid:     #9aacb8;
+    --ink-dim:     #64757f;
+
+    --accent:      #4fc3d4;
+    --accent-soft: #10333a;
+
+    --stall:       #e08b74;
+    --stall-soft:  #35201a;
+    --ok:          #6fc298;
+    --ok-soft:     #14301f;
+    --hold:        #d6ad5e;
+    --hold-soft:   #2f2716;
+  }
+}
+
+/* The viewer's toggle must beat the media query in both directions. */
+:root[data-theme="light"] {
+  --ground: #eceff2; --panel: #f7f9fa; --panel-quiet: #f2f5f7;
+  --line: #d3dbe1; --line-soft: #e2e8ed; --grid: #d8e0e6;
+  --ink: #131a20; --ink-mid: #4a5964; --ink-dim: #7b8b96;
+  --accent: #0f7a8a; --accent-soft: #d7ebee;
+  --stall: #a8442f; --stall-soft: #f6e2dd;
+  --ok: #2c7350; --ok-soft: #dceee4;
+  --hold: #8a6410; --hold-soft: #f4ead2;
+}
+
+:root[data-theme="dark"] {
+  --ground: #0e1418; --panel: #151d23; --panel-quiet: #121a20;
+  --line: #2b373f; --line-soft: #222d34; --grid: #1e282f;
+  --ink: #e4ebf0; --ink-mid: #9aacb8; --ink-dim: #64757f;
+  --accent: #4fc3d4; --accent-soft: #10333a;
+  --stall: #e08b74; --stall-soft: #35201a;
+  --ok: #6fc298; --ok-soft: #14301f;
+  --hold: #d6ad5e; --hold-soft: #2f2716;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0 24px 48px;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 { margin: 0; text-wrap: balance; }
+code { font-family: var(--mono); font-size: 0.92em; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ── Top bar ──────────────────────────────────────────────────────────────── */
+
+.bar {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bar-id { display: flex; align-items: center; gap: 10px; }
+
+.bar-id h1 {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.bar-meta { display: flex; align-items: center; gap: 14px; }
+
+.stamp {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
+}
+
+.ghost {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.ghost:hover { color: var(--ink); border-color: var(--ink-dim); }
+
+/* ── Layout ───────────────────────────────────────────────────────────────── */
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Plotting-paper grid — the one decorative gesture, borrowed from the
+   engineering drawings this whole thing is about. */
+.panel-hero {
+  background-color: var(--panel);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: -1px -1px;
+}
+
+.panel-quiet { background: var(--panel-quiet); }
+
+.panel-head { display: flex; flex-direction: column; gap: 3px; }
+.panel-head-inset { margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+
+.panel-head h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.sub { margin: 0; font-size: 13px; color: var(--ink-mid); max-width: 62ch; }
+
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.stack-tight { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Last mile ────────────────────────────────────────────────────────────── */
+
+.item {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 18px;
+  align-items: start;
+  background: var(--ground);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--stall);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+@media (max-width: 620px) { .item { grid-template-columns: 1fr; gap: 10px; } }
+
+.count { display: flex; flex-direction: column; align-items: flex-start; }
+
+/* The largest thing on the page, on purpose. */
+.count b {
+  font-family: var(--mono);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  color: var(--stall);
+  font-variant-numeric: tabular-nums;
+}
+
+.count span {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-top: 6px;
+}
+
+.item-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.item-body h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.blocker { margin: 0; font-size: 13px; color: var(--ink-mid); }
+.item-note { margin: 0; font-size: 12.5px; color: var(--ink-dim); }
+
+.cmd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 9px 11px;
+  overflow-x: auto;
+}
+
+.cmd code { color: var(--accent); white-space: pre; }
+
+.cmd::before {
+  content: "$";
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 13px;
+  flex: none;
+}
+
+/* A human step, deliberately shaped unlike .cmd — no shell prompt, no
+   monospace, because you can't paste this anywhere. */
+.step {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ink);
+  padding: 9px 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.step-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  flex: none;
+}
+
+/* ── Undeclared repos ─────────────────────────────────────────────────────
+   Amber, not red: this is a question you owe yourself, not a stall. It sits
+   below the last-mile items because a decision is lower priority than a
+   thing you've already decided and haven't done. */
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--hold-soft);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--hold);
+  border-radius: var(--radius);
+}
+
+.ask-head { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.ask-head p { margin: 0; font-size: 13px; color: var(--ink-mid); max-width: 68ch; }
+
+.ask-row { display: flex; flex-direction: column; gap: 6px; }
+
+.ask-name { display: flex; align-items: baseline; gap: 10px; }
+.ask-name b { font-family: var(--mono); font-size: 13.5px; color: var(--ink); }
+.ask-name span { font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+
+.ask-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ask-actions .ghost:disabled { opacity: 0.45; cursor: progress; }
+
+/* Bottom-centre status line. Carries Undo for the one write the page makes. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: var(--radius);
+  font-size: 13px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  z-index: 10;
+}
+.toast[hidden] { display: none; }
+
+.toast-undo {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  /* The toast inverts the theme, so --accent would be teal-on-pale in dark
+     mode. Inherit the toast's own colour and mark it with an underline. */
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+/* Pasteable, but not into a shell — so no $ prompt. */
+.snip {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 9px 11px;
+  overflow-x: auto;
+}
+.snip code { color: var(--accent); white-space: pre; }
+
+.clear {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-mid);
+  font-size: 14px;
+}
+.clear b { font-family: var(--mono); color: var(--ok); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
+
+/* ── Watched projects ─────────────────────────────────────────────────────
+   Deliberately quiet: no big numerals, no stall colour. This panel reports;
+   it does not judge. */
+
+.watch-groups { display: flex; flex-direction: column; gap: 20px; }
+.watch-group { display: flex; flex-direction: column; gap: 8px; }
+
+.watch-group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.watch-group-head h3 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+.watch-group-head span {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.watch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1px;
+  background: var(--line-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.watch-row {
+  background: var(--panel);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.watch-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.watch-dir {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-meta {
+  display: flex;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.watch-files { color: var(--ink-dim); opacity: 0.8; }
+
+/* ── Proof of work ────────────────────────────────────────────────────────── */
+
+/* The panel's own gap gets no say inside this wrapper, so it lays out its
+   own children. Every child sets margin:0 — spacing lives here or nowhere. */
+#proof { display: flex; flex-direction: column; gap: 14px; }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--line-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* space-between, not gap: one label wraps to two lines and the others don't,
+   so pinning labels to the bottom keeps their baselines aligned. */
+.metric {
+  background: var(--panel);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metric b {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.metric.is-zero b { color: var(--ink-dim); }
+
+.metric span {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.listing { display: flex; flex-direction: column; gap: 6px; }
+.listing h4 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  font-weight: 600;
+}
+.listing ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--ink-mid); }
+.listing li { margin: 1px 0; }
+.listing a { color: var(--accent); }
+
+.nda {
+  border-left: 2px solid var(--hold);
+  background: var(--hold-soft);
+  padding: 10px 12px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.nda p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-mid); }
+
+/* ── Ladder ───────────────────────────────────────────────────────────────── */
+
+.ladder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+
+.ladder li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ladder li:last-child { border-bottom: none; }
+
+/* Numbering earns its place here: the rungs are a real sequence, and the order
+   is the information. */
+.rung-n {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  padding-top: 3px;
+}
+
+.rung-name { font-size: 14px; font-weight: 600; }
+.rung-detail { font-size: 12.5px; color: var(--ink-mid); margin: 2px 0 0; }
+
+.ladder .current .rung-n { color: var(--accent); }
+.ladder .current .rung-name { color: var(--accent); }
+.ladder .future .rung-name { color: var(--ink-dim); font-weight: 400; }
+
+.res { display: flex; align-items: baseline; gap: 10px; font-size: 13.5px; }
+.res-detail { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-mid); }
+
+/* ── Pills ────────────────────────────────────────────────────────────────── */
+
+.pill {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex: none;
+}
+.pill-ok    { background: var(--ok-soft);    color: var(--ok); }
+.pill-stall { background: var(--stall-soft); color: var(--stall); }
+.pill-hold  { background: var(--hold-soft);  color: var(--hold); }
+.pill-mute  { background: var(--line-soft);  color: var(--ink-dim); }
+
+/* ── Table ────────────────────────────────────────────────────────────────── */
+
+.tablewrap { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+th {
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  font-weight: 600;
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-mid);
+  white-space: nowrap;
+}
+tr:last-child td { border-bottom: none; }
+
+td.name { color: var(--ink); font-weight: 500; }
+.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ── Footer / error ───────────────────────────────────────────────────────── */
+
+.foot {
+  max-width: 1120px;
+  margin: 28px auto 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--ink-dim);
+}
+
+.error {
+  max-width: 1120px;
+  margin: 24px auto;
+  padding: 14px 16px;
+  border: 1px solid var(--stall);
+  border-left: 3px solid var(--stall);
+  border-radius: var(--radius);
+  background: var(--stall-soft);
+  color: var(--stall);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

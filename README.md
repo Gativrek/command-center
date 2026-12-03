@@ -1,0 +1,108 @@
+# Command Center
+
+A local dashboard that answers one question: **what have I finished that isn't out yet?**
+
+Runs entirely on your machine. No database, no build step, no runtime dependencies — Node's standard library, a static page, and one `config.json`.
+
+```bash
+npm start           # → http://localhost:3000
+npm run state       # print the derived state as JSON and exit
+```
+
+Or double-click **`Command Center.cmd`**, which starts the server and opens the page. Close the window to stop it.
+
+There's no `.exe`, deliberately: bundling one needs `pkg` or `nexe`, which means a build step and a dependency — and the whole app is currently zero-dependency. The `.cmd` gets you the same double-click for nothing. If you want it on the Start menu, right-click the `.cmd` → Send to → Desktop, then drag the shortcut into `shell:programs`.
+
+## What it does
+
+Three panels:
+
+- **Last mile** — work that is finished but not shipped, sorted longest-stalled first. This is the point of the app.
+- **Proof of work** — only what a hiring manager or admissions committee can click. Counts published repos across *every* root, declared or merely watched — undercounting is the exact error this panel exists to fix.
+
+  The metric says **"published"**, not "public": offline, the app can see that a remote exists, not that the remote is public. Set `github.enabled` to verify the real number.
+- **The ladder & research** — the goals the other two panels serve.
+
+## Roots
+
+The app scans one or more roots, each declaring how it wants to be treated:
+
+```json
+"roots": [
+  { "path": "C:/Data/Claude",         "label": "Code",             "mode": "track" },
+  { "path": "C:/Data/Projects/LaTeX", "label": "LaTeX & teaching", "mode": "watch" }
+]
+```
+
+- **`track`** — the full rules. Anything here that config doesn't mention prompts you to declare it.
+- **`watch`** — reported, never judged. Projects appear with last-touched dates and a git state, but nothing stalls and nothing nags. Promote one by adding it to `repos[]` with its `root`.
+
+Watch mode exists because `C:/Data/Projects/LaTeX` holds 16 projects, 13 of them not in git. Under track rules they'd bury Last Mile on day one, and a panel with fifteen rows is a panel nobody reads.
+
+**Not every project is a git repo.** Roots are scanned for directories, not for `.git`, so unversioned work is visible rather than silently absent.
+
+## How it decides something is stalled
+
+**Intent is declared — or evidenced by a remote.** A *missing* remote is ambiguous: some repos are private on purpose and always will be. A *present* remote is not: you pushed it somewhere. So a repo with a remote is treated as public automatically ("Published · auto"), while a remote-less one asks you to declare it.
+
+**Published means the repo exists on a remote.** Unpushed commits on top are a separate Last Mile item, never a reason to drop the repo from the published count — otherwise a public repo disappears from proof-of-work exactly while you're working on it.
+
+Discovery finds every directory one level under a root, plus git repos nested up to three levels deep. A root that sits inside another root is skipped by its parent.
+
+To override the default, declare the project explicitly:
+
+```json
+{ "root": "C:/Data/Claude", "dir": "finance-app", "name": "…", "visibility": "private" }
+```
+
+Only `"visibility": "public"` projects are judged against the standard of being public. A public project is stalled when it isn't in git at all, has no remote, or has commits you haven't pushed. A private one is never stalled, no matter how long it sits.
+
+`"Not in git"` is its own state, and it's a precondition rather than a nag: nothing can be public proof-of-work until it's versioned.
+
+Things that aren't repos at all — a store launch blocked on a fee, say — go in `stalls[]` with a `since` date.
+
+## Needs a decision
+
+A project in a `track` root with no remote and no config entry surfaces as **"needs a decision"** — in amber, never counted as stalled. A stall is work you decided to ship and haven't; this is a decision you haven't made.
+
+Each row has two buttons:
+
+- **Go quiet** — "not now." Saved as `"visibility": "quiet"`; listed as *Quiet*.
+- **Too small for a remote** — "decided: this lives locally." Saved as `"visibility": "local"`; listed as *Local only*.
+
+Either one can be undone from the toast. Neither is permanent: if you later push the project anywhere, the remote wins and it counts as published.
+
+To make a project **public**, push it — a remote is picked up automatically, no button needed.
+
+These buttons are the only thing the page can write, and the server keeps them narrow: same-origin JSON requests only (a page on another site can't trigger them), only for projects that are actually waiting on a decision, and undo only removes entries those two buttons created. Writes go to a temp file and are renamed into place. Nothing the page does touches git.
+
+## About the day counter
+
+The counter reads **days since the last commit**, not days since the work became ready. That's a proxy, and the label says so ("days still", against work that's finished).
+
+The tradeoff was deliberate: a `readySince` field you have to remember to set is a field you'll forget to set, and a counter that silently lies is worse than a proxy that's honest about being one. Days-since-last-commit derives itself from git every time the page loads, so it can never rot.
+
+## Editing
+
+Everything git can't know lives in `config.json`: repo intent, non-repo stalls, the ladder, research, writing. Edit the file and refresh the page — the config is re-read per request, so no restart.
+
+## Network
+
+Offline by default; nothing leaves the machine. Setting `github.enabled: true` fetches public repo and star counts from the GitHub API (no auth, public data only). If it fails or times out, the page still renders — the footer just says GitHub was unreachable.
+
+## Layout
+
+```
+server.js            static files + /api/state
+lib/git.js           git plumbing + project discovery; any failure means
+                     "can't tell", never a crash
+lib/derive.js        raw git + config → the state the page renders
+config.json          everything git can't know
+public/              the page
+public/icon.svg      tab icon — the header's signal dot at 16px
+Command Center.cmd   double-click launcher
+```
+
+## Not in v1
+
+**Network debt** — mentors, days since last contact, next ask. Cut for scope, and it's the one worth adding next: it has no derivable data source, so it's pure `config.json` plus a fourth panel that renders it. The seam is the same shape as `stalls[]`.
