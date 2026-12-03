@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Command Center</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
@@ -19,6 +20,17 @@
     <button id="theme" type="button" class="ghost" aria-label="Switch theme">Theme</button>
   </div>
 </header>
+
+<section id="setup" class="panel setup" hidden>
+  <div class="panel-head">
+    <h2>Choose your data folder</h2>
+    <p class="sub" id="setup-sub">Command Center reads <code>config.json</code> from a folder you choose. Pick the folder that holds it.</p>
+  </div>
+  <div class="setup-actions">
+    <button id="setup-choose" type="button" class="ghost">Choose folder…</button>
+    <span id="setup-error" class="setup-error" hidden></span>
+  </div>
+</section>
 
 <main id="main" hidden>
 

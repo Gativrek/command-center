@@ -623,6 +623,15 @@ td.name { color: var(--ink); font-weight: 500; }
   font-size: 14px;
 }
 
+/* The hidden attribute must win over component display rules (main, .ask),
+   or hidden sections render empty. */
+[hidden] { display: none !important; }
+
+/* First-run setup (SPECS 3.1). */
+.setup { max-width: 640px; margin: 48px auto 0; }
+.setup-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setup-error { color: var(--stall); font-size: 13px; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }

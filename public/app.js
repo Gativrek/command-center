@@ -296,26 +296,15 @@ function renderUndeclared(items) {
 }
 
 /* ── Decisions ────────────────────────────────────────────────────────────
-   The only writes the page makes. The server accepts them only for projects
-   that are actually waiting on a decision, and never touches git. */
+   The only writes the page makes. Main accepts them only for projects that
+   are actually waiting on a decision, and never touches git. */
 
 const DECISION_LABEL = { quiet: 'quiet', local: 'local only' };
-
-async function post(path, body) {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.error || `Server returned ${res.status}`);
-  return out;
-}
 
 async function decide(item, decision, buttons) {
   buttons.forEach((b) => { b.disabled = true; });
   try {
-    await post('/api/decide', { root: item.root, dir: item.dir, decision });
+    await window.cc.decide({ root: item.root, dir: item.dir, decision });
     toast(`${item.dir} marked ${DECISION_LABEL[decision]}.`, () => undo(item));
     await load();
   } catch (err) {
@@ -326,7 +315,7 @@ async function decide(item, decision, buttons) {
 
 async function undo(item) {
   try {
-    await post('/api/undo', { root: item.root, dir: item.dir });
+    await window.cc.undo({ root: item.root, dir: item.dir });
     toast(`${item.dir} is back in Needs a decision.`);
     await load();
   } catch (err) {
@@ -376,9 +365,8 @@ function renderRepos(repos) {
 
 async function load() {
   try {
-    const res = await fetch('/api/state');
-    const state = await res.json();
-    if (!res.ok) throw new Error(state.error || `Server returned ${res.status}`);
+    const state = await window.cc.state.get();
+    $('#error').hidden = true;
 
     renderLastMile(state.lastMile);
     renderUndeclared(state.undeclared);
@@ -408,4 +396,35 @@ async function load() {
   }
 }
 
-load();
+/* ── Setup ──────────────────────────────────────────────────────────────────
+   First run with no config.json in the default folder, or a saved folder that
+   has gone missing: ask for the folder before anything else (SPECS 3.1). */
+
+async function showSetup(status) {
+  const section = $('#setup');
+  if (status.missing) {
+    $('#setup-sub').textContent =
+      `The data folder ${status.missing} no longer has a config.json. Choose the folder that holds it now.`;
+  }
+  $('#stamp').textContent = 'no data folder';
+  section.hidden = false;
+
+  $('#setup-choose').addEventListener('click', async () => {
+    const error = $('#setup-error');
+    error.hidden = true;
+    try {
+      const result = await window.cc.setup.choose();
+      if (!result.chosen) return;
+      section.hidden = true;
+      $('#stamp').textContent = 'reading git…';
+      await load();
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    }
+  });
+}
+
+const status = await window.cc.setup.status();
+if (status.needsSetup) showSetup(status);
+else load();
