@@ -2,16 +2,31 @@
 
 A local dashboard that answers one question: **what have I finished that isn't out yet?**
 
-Runs entirely on your machine. No database, no build step, no runtime dependencies — Node's standard library, a static page, and one `config.json`.
+A Windows desktop app (Electron). Runs entirely on your machine: no database, no server, no network unless you turn GitHub on. Git is read, never written. Everything git can't know lives in one `config.json`.
+
+## Running it
+
+Installed: open **Command Center** from the Start menu.
+
+From the repository (Node 20+, git on PATH):
 
 ```bash
-npm start           # → http://localhost:3000
-npm run state       # print the derived state as JSON and exit
+npm install
+npm start           # open the app
+npm run state       # print the derived state as JSON and exit (no Electron needed)
+npm test            # node:test suites
+npm run dist        # build the per-user NSIS installer into dist/
 ```
 
-Or double-click **`Command Center.cmd`**, which starts the server and opens the page. Close the window to stop it.
+The installer is unsigned, so Windows SmartScreen asks for confirmation the first time ("More info" → "Run anyway"). It installs per user, with no admin prompt, and adds Start-menu and desktop shortcuts.
 
-There's no `.exe`, deliberately: bundling one needs `pkg` or `nexe`, which means a build step and a dependency — and the whole app is currently zero-dependency. The `.cmd` gets you the same double-click for nothing. If you want it on the Start menu, right-click the `.cmd` → Send to → Desktop, then drag the shortcut into `shell:programs`.
+### Where the data lives
+
+- `config.json` lives in the **data folder**, by default `C:/Data/Claude/command-center` (this repository), where the `/cc` skill edits it. On first launch the app uses that folder if it has a `config.json`, and otherwise asks you to pick one.
+- App preferences (the data folder, window size) live in `%APPDATA%/Command Center/settings.json`.
+- `npm run state` finds the data folder from `CC_DATA_DIR`, then `settings.json`, then the repository folder.
+
+Dependencies: `electron` and `electron-builder` to run and package; `marked` and `dompurify` to render Markdown in the renderer. There is no UI framework or bundler.
 
 ## What it does
 
@@ -74,7 +89,7 @@ Either one can be undone from the toast. Neither is permanent: if you later push
 
 To make a project **public**, push it — a remote is picked up automatically, no button needed.
 
-These buttons are the only thing the page can write, and the server keeps them narrow: same-origin JSON requests only (a page on another site can't trigger them), only for projects that are actually waiting on a decision, and undo only removes entries those two buttons created. Writes go to a temp file and are renamed into place. Nothing the page does touches git.
+These buttons are the only thing the page can write, and the app keeps them narrow: only for projects that are actually waiting on a decision, and undo only removes entries those two buttons created. The page has no Node access; it asks the main process through a small bridge, which validates every request. Writes go to a temp file and are renamed into place, and a write is refused if `config.json` changed since it was read. Nothing the page does touches git.
 
 ## About the day counter
 
@@ -84,7 +99,7 @@ The tradeoff was deliberate: a `readySince` field you have to remember to set is
 
 ## Editing
 
-Everything git can't know lives in `config.json`: repo intent, non-repo stalls, the ladder, research, writing. Edit the file and refresh the page — the config is re-read per request, so no restart.
+Everything git can't know lives in `config.json`: repo intent, non-repo stalls, the ladder, research, writing. Edit the file and reopen the window; the config is re-read every time the state is built, so nothing is cached. (Live refresh on file change and F5 come in v2 Phase 1.)
 
 ## Network
 
@@ -93,15 +108,22 @@ Offline by default; nothing leaves the machine. Setting `github.enabled: true` f
 ## Layout
 
 ```
-server.js            static files + /api/state
+main.js              Electron main: window, app:// scheme, IPC
+preload.cjs          the bridge the page sees as window.cc
+cli.js               `npm run state`
 lib/git.js           git plumbing + project discovery; any failure means
                      "can't tell", never a crash
 lib/derive.js        raw git + config → the state the page renders
+lib/store.js         atomic JSON writes with conflict detection
+lib/settings.js      settings.json and the data folder
+lib/decisions.js     the Needs a decision rules
 config.json          everything git can't know
 public/              the page
-public/icon.svg      tab icon — the header's signal dot at 16px
-Command Center.cmd   double-click launcher
+assets/              app and installer icons
+test/                node:test suites
 ```
+
+v2 is specified in `SPECS.md` and tracked in `ROADMAP.md`.
 
 ## Not in v1
 

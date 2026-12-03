@@ -15,7 +15,7 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 - [x] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
 - [x] cli.js replaces `server.js --print`; `npm run state` output identical to v1 (verified by diff against `server.js --print` on the same config.json, ignoring `generatedAt`)
 - [x] Renderer uses `window.cc`; every v1 panel renders as before (counts match `npm run state`; fixed v1's `[hidden]` being overridden by component CSS)
-- [ ] Remove server.js and Command Center.cmd; update README (layout, how to run and package; drop the "no .exe" paragraph and the zero-dependency claims)
+- [x] Remove server.js and Command Center.cmd; update README (layout, how to run and package; drop the "no .exe" paragraph and the zero-dependency claims)
 - [ ] `npm run dist` builds the NSIS installer; the installed app starts from the Start menu
 
 Done when: the installed app shows the same panels and numbers v1 showed for the same config.json, and the Needs a decision buttons and Undo still work.
