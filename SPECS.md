@@ -137,7 +137,7 @@ A missing `projects.json` is treated as `{ "version": 1, "projects": [], "ignore
 - `write(path, data, baseVersion)` re-reads the file. If its version differs from `baseVersion`, it throws `ConflictError` and writes nothing. Otherwise it writes to `path.tmp` and renames over the original (as v1 does).
 - Output is pretty-printed with 2 spaces and a trailing newline, as v1, so diffs stay readable for the skill and for git.
 
-Every change the renderer asks for carries the `version` of `projects.json` (or `config.json`) it last read, and main passes it to `store.write` as `baseVersion`. On `ConflictError` the renderer reloads the data, keeps the user's unsaved input in the form, and shows: "Changed outside the app. Your edit wasn't saved; review and save again."
+Every change to `projects.json` the renderer asks for carries the `version` it last read, and main passes it to `store.write` as `baseVersion`. (Decide and undo on `config.json` re-check their own preconditions against the file instead, section 5.) On `ConflictError` the renderer reloads the data, keeps the user's unsaved input in the form, and shows: "Changed outside the app. Your edit wasn't saved; review and save again."
 
 ### 3.5 Live refresh
 

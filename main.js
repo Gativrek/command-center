@@ -6,12 +6,19 @@
 // process writes are config.json (via the decide/undo rules) and settings.json.
 
 import { app, BrowserWindow, ipcMain, protocol, shell, dialog, screen, Menu, nativeTheme, session } from 'electron';
-import { join, dirname, resolve, relative, isAbsolute, extname } from 'node:path';
+import { join, dirname, basename, resolve, relative, isAbsolute, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { readFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 
 import { buildState } from './lib/derive.js';
+import { readProject } from './lib/git.js';
+import {
+  validate, emptyProjects, createProject, updateProject, deleteProject, ignoreFolder, projectDot, suggestions,
+  ProjectError,
+} from './lib/projects.js';
+import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError } from './lib/docs.js';
 import { read, write, writeAtomic, ConflictError } from './lib/store.js';
 import { buildHeatmap, resolveAuthorEmails } from './lib/heatmap.js';
 import { watchDataDir } from './lib/watch.js';
@@ -206,6 +213,8 @@ function handle(channel, fn) {
     } catch (err) {
       const code = err instanceof ConflictError ? 'CONFLICT'
         : err instanceof DecisionError ? 'DECISION'
+          : err instanceof ProjectError ? 'PROJECT'
+            : err instanceof DocPathError ? 'DOC'
           : err.code || 'ERROR';
       return { ok: false, error: err.message, code };
     }
@@ -243,8 +252,10 @@ async function computeHeatmap() {
   const { settings } = await loadSettings(userData());
   const { emails } = await resolveAuthorEmails(settings.heatmapAuthorEmails);
   const cache = await read(heatCachePath()).then((r) => r.data, () => null);
-  // Project folders outside every root join here once projects exist (Phase 2).
-  const { heatmap, cache: next, stats } = await buildHeatmap({ state, emails, cache, today: localToday() });
+  // Project folders outside every root count too (heatmapRepos de-duplicates).
+  const projects = await readProjects().catch(() => ({ data: null }));
+  const extraFolders = (projects.data?.projects || []).map((p) => p.folder).filter(Boolean);
+  const { heatmap, cache: next, stats } = await buildHeatmap({ state, emails, cache, extraFolders, today: localToday() });
   try {
     await mkdir(dirname(heatCachePath()), { recursive: true });
     await writeAtomic(heatCachePath(), Buffer.from(JSON.stringify(next), 'utf8'));
@@ -255,6 +266,132 @@ async function computeHeatmap() {
 handle('cc:heatmap.get', () => {
   heatRun ||= computeHeatmap().finally(() => { heatRun = null; });
   return heatRun;
+});
+
+/* ── Projects (SPECS 3.3, 3.4, 6) ──────────────────────────────────────── */
+
+const projectsPath = () => join(dataDir, 'projects.json');
+
+const badArgs = (msg) => Object.assign(new Error(msg), { code: 'ARGS' });
+const str = (v, name) => {
+  if (typeof v !== 'string' || !v) throw badArgs(`${name} must be a non-empty string.`);
+  return v;
+};
+
+/**
+ * { data, version } for a valid file (a missing file is an empty one with
+ * version null), or { invalid: reason, version } when it can't be used.
+ * The app never writes over an invalid file.
+ */
+async function readProjects() {
+  requireDataDir();
+  let r;
+  try {
+    r = await read(projectsPath(), { fallback: emptyProjects() });
+  } catch (err) {
+    return { invalid: err.message, data: null, version: undefined };
+  }
+  const problem = validate(r.data);
+  return problem ? { invalid: problem, data: null, version: r.version } : r;
+}
+
+async function validProjects() {
+  const r = await readProjects();
+  if (r.invalid) throw new ProjectError(`projects.json can't be used until it is fixed: ${r.invalid}`);
+  return r;
+}
+
+async function projectById(id) {
+  str(id, 'Project id');
+  const { data } = await validProjects();
+  const p = data.projects.find((x) => x.id === id);
+  if (!p) throw new ProjectError(`No project with id "${id}".`);
+  return p;
+}
+
+/**
+ * Apply a change based on the version the renderer last read. store.write
+ * re-reads the file and refuses with ConflictError if it changed since.
+ */
+async function changeProjects(args, apply) {
+  if (!args || typeof args !== 'object') throw badArgs('Expected an object.');
+  if (args.baseVersion !== null && typeof args.baseVersion !== 'string') throw badArgs('baseVersion is required.');
+  const { data } = await validProjects();
+  const result = apply(data);
+  const next = result.data ?? result;
+  const problem = validate(next);
+  if (problem) throw new ProjectError(problem);
+  const version = await write(projectsPath(), next, args.baseVersion);
+  return { version, ...(result.id ? { id: result.id } : {}) };
+}
+
+handle('cc:projects.get', async () => {
+  const r = await readProjects();
+  const today = localToday();
+  const dots = {};
+  for (const p of r.data?.projects || []) dots[p.id] = projectDot(p, today);
+  return { data: r.data, version: r.version ?? null, invalid: r.invalid ?? null, dots, today };
+});
+
+handle('cc:projects.create', (args) => changeProjects(args, (data) => {
+  const folder = typeof args.folder === 'string' && args.folder ? args.folder : null;
+  // SPECS 3.3: the roadmap is set at creation when ROADMAP.md exists at the folder root.
+  const roadmap = folder ? rootFile(folder, ['ROADMAP.md']) : null;
+  return createProject(data, { name: args.name, folder, deadline: args.deadline || null, roadmap });
+}));
+
+handle('cc:projects.update', (args) => changeProjects(args, (data) => updateProject(data, str(args.id, 'Project id'), args.patch)));
+
+handle('cc:projects.delete', (args) => changeProjects(args, (data) => deleteProject(data, str(args.id, 'Project id'))));
+
+handle('cc:projects.ignore', (args) => changeProjects(args, (data) => ignoreFolder(data, str(args.folder, 'Folder'))));
+
+// Header line, docs and root .md files for the project view (SPECS 6.1, 6.4, 6.7).
+handle('cc:project.info', async (id) => {
+  const p = await projectById(id);
+  if (!p.folder) return { folder: null, folderExists: false, git: null, docs: [], mdFiles: [] };
+  const folderExists = existsSync(p.folder);
+  if (!folderExists) return { folder: p.folder, folderExists, git: null, docs: [], mdFiles: [] };
+  const [git, docs] = await Promise.all([readProject(dirname(p.folder), basename(p.folder)), listDocs(p.folder)]);
+  return { folder: p.folder, folderExists, git: git.isRepo ? git : null, docs, mdFiles: listRootMarkdown(p.folder) };
+});
+
+handle('cc:docs.read', async (args) => {
+  const p = await projectById(args?.id);
+  return readDoc(p.folder, str(args.relPath, 'Document'));
+});
+
+// Opening only ever uses paths derived from a stored project, never one the page supplies whole.
+async function openPath(path) {
+  const error = await shell.openPath(path);
+  if (error) throw new Error(error);
+  return true;
+}
+
+handle('cc:docs.open', async (args) => {
+  const p = await projectById(args?.id);
+  const { path } = await resolveDoc(p.folder, str(args.relPath, 'Document'));
+  return openPath(path);
+});
+
+handle('cc:project.openFolder', async (id) => {
+  const p = await projectById(id);
+  if (!p.folder) throw new ProjectError('This project has no folder.');
+  return openPath(p.folder);
+});
+
+handle('cc:dialog.pickFolder', async (args) => {
+  const result = await dialog.showOpenDialog(win, {
+    title: typeof args?.title === 'string' ? args.title.slice(0, 120) : 'Choose a folder',
+    properties: ['openDirectory'],
+  });
+  return result.canceled || !result.filePaths.length ? null : result.filePaths[0].replace(/\\/g, '/');
+});
+
+handle('cc:suggestions.get', async () => {
+  const [state, projects] = await Promise.all([sharedState(), readProjects()]);
+  if (projects.invalid) return [];
+  return suggestions(state, projects.data, rootFile);
 });
 
 handle('cc:decide', async (args) => {
@@ -318,8 +455,14 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     protocol.handle('app', serveApp);
 
-    setupInfo = await resolveAppDataDir(userData());
-    dataDir = setupInfo.dataDir;
+    if (HIDDEN && process.env.CC_DATA_DIR) {
+      // Automated checks run against a throwaway data folder (SPECS 3.1).
+      dataDir = process.env.CC_DATA_DIR.replace(/\\/g, '/');
+      setupInfo = { needsSetup: !hasConfig(dataDir) };
+    } else {
+      setupInfo = await resolveAppDataDir(userData());
+      dataDir = setupInfo.dataDir;
+    }
     startWatching();
 
     await createWindow();

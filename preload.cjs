@@ -26,6 +26,23 @@ contextBridge.exposeInMainWorld('cc', {
     ipcRenderer.on('cc:changed', listener);
     return () => ipcRenderer.removeListener('cc:changed', listener);
   },
+  projects: {
+    get: () => call('cc:projects.get'),
+    create: ({ baseVersion, name, folder, deadline }) => call('cc:projects.create', { baseVersion, name, folder, deadline }),
+    update: ({ baseVersion, id, patch }) => call('cc:projects.update', { baseVersion, id, patch }),
+    remove: ({ baseVersion, id }) => call('cc:projects.delete', { baseVersion, id }),
+    ignore: ({ baseVersion, folder }) => call('cc:projects.ignore', { baseVersion, folder }),
+    suggestions: () => call('cc:suggestions.get'),
+  },
+  project: {
+    info: (id) => call('cc:project.info', id),
+    openFolder: (id) => call('cc:project.openFolder', id),
+  },
+  docs: {
+    read: ({ id, relPath }) => call('cc:docs.read', { id, relPath }),
+    open: ({ id, relPath }) => call('cc:docs.open', { id, relPath }),
+  },
+  pickFolder: (title) => call('cc:dialog.pickFolder', { title }),
   decide: ({ root, dir, decision }) => call('cc:decide', { root, dir, decision }),
   undo: ({ root, dir }) => call('cc:undo', { root, dir }),
   setup: {
