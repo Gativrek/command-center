@@ -59,6 +59,7 @@ test/                node:test suites and fixtures
 
 - `BrowserWindow` web preferences: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
 - CSP meta tag: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:`.
+- The renderer is served from a privileged custom scheme, `app://cc/`, registered with `protocol.handle` in main. It serves files under `public/` and an explicit allowlist of vendor files (the browser builds of `marked` and `dompurify` from `node_modules`, at `app://cc/vendor/<name>.js`); every other path is a 404. This keeps `'self'` meaningful and avoids `file://` module and origin quirks.
 - Navigation blocked (`will-navigate` prevented, `setWindowOpenHandler` denies). External `https:` links open through `shell.openExternal`; nothing else opens.
 - Every IPC handler validates its arguments: types, known project ids, and for file reads, a resolved real path inside the project folder (6.4).
 - Single-instance lock: a second launch focuses the existing window.

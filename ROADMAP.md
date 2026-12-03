@@ -9,7 +9,8 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 ### Phase 0: Baseline and Electron shell
 - [ ] `git init`, `.gitignore` (`node_modules/`, `dist/`, `*.tmp`), commit v1 unchanged as `chore: v1 baseline`
 - [ ] package.json: add electron, electron-builder, marked, dompurify; scripts start, dist, state, test (SPECS 2.3, 2.4)
-- [ ] main.js: window, single-instance lock, remembered window bounds, security settings and CSP (SPECS 2.2)
+- [ ] main.js: window, single-instance lock, remembered window bounds, security settings, CSP and the app:// scheme (SPECS 2.2)
+- [ ] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
 - [ ] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5)
 - [ ] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
 - [ ] cli.js replaces `server.js --print`; `npm run state` output identical to v1
@@ -28,7 +29,6 @@ Done when: the installed app shows the same panels and numbers v1 showed for the
 Done when: a commit in any watched or tracked repo shows up in today's heatmap cell after F5, and Public excludes private repos.
 
 ### Phase 2: Projects
-- [ ] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
 - [ ] lib/projects.js: validation and id generation, with tests (SPECS 3.3)
 - [ ] IPC for project create, update, archive, delete; docs.read with the path guard and its tests (SPECS 6.4)
 - [ ] New project modal and Edit project (SPECS 6.7, 6.8)
