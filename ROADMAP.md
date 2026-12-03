@@ -7,8 +7,8 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 ## v2.0: "Desktop command center"
 
 ### Phase 0: Baseline and Electron shell
-- [ ] `git init`, `.gitignore` (`node_modules/`, `dist/`, `*.tmp`), commit v1 unchanged as `chore: v1 baseline`
-- [ ] package.json: add electron, electron-builder, marked, dompurify; scripts start, dist, state, test (SPECS 2.3, 2.4)
+- [x] `git init`, `.gitignore` (`node_modules/`, `dist/`, `*.tmp`), commit v1 unchanged as `chore: v1 baseline`
+- [x] package.json: add electron, electron-builder, marked, dompurify; scripts start, dist, state, test (SPECS 2.3, 2.4)
 - [x] main.js: window, single-instance lock, remembered window bounds, security settings, CSP and the app:// scheme (SPECS 2.2)
 - [x] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
 - [x] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5) (rules in lib/decisions.js, tested; Go quiet and Too small + Undo verified to restore config.json byte for byte)
@@ -16,7 +16,7 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 - [x] cli.js replaces `server.js --print`; `npm run state` output identical to v1 (verified by diff against `server.js --print` on the same config.json, ignoring `generatedAt`)
 - [x] Renderer uses `window.cc`; every v1 panel renders as before (counts match `npm run state`; fixed v1's `[hidden]` being overridden by component CSS)
 - [x] Remove server.js and Command Center.cmd; update README (layout, how to run and package; drop the "no .exe" paragraph and the zero-dependency claims)
-- [ ] `npm run dist` builds the NSIS installer; the installed app starts from the Start menu
+- [x] `npm run dist` builds the NSIS installer; the installed app starts from the Start menu (installed per user, launched from the Start-menu shortcut; same panel counts as `npm run state`; Go quiet + Undo restored config.json byte for byte)
 
 Done when: the installed app shows the same panels and numbers v1 showed for the same config.json, and the Needs a decision buttons and Undo still work.
 
