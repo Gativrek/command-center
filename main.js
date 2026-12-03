@@ -8,10 +8,14 @@
 import { app, BrowserWindow, ipcMain, protocol, shell, dialog, screen, Menu, nativeTheme, session } from 'electron';
 import { join, dirname, resolve, relative, isAbsolute, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { readFile, mkdir } from 'node:fs/promises';
 
 import { buildState } from './lib/derive.js';
-import { read, write, ConflictError } from './lib/store.js';
+import { read, write, writeAtomic, ConflictError } from './lib/store.js';
+import { buildHeatmap, resolveAuthorEmails } from './lib/heatmap.js';
+import { watchDataDir } from './lib/watch.js';
+import { localToday } from './lib/dates.js';
 import { applyDecide, applyUndo, DecisionError } from './lib/decisions.js';
 import {
   APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig,
@@ -41,9 +45,14 @@ const TYPES = {
   '.ico': 'image/x-icon',
 };
 
+// Development aid: CC_HIDDEN=1 (unpackaged only) runs without ever showing a
+// window, with its own userData, so it neither shares the single-instance lock
+// with nor focuses a copy of the app that is open. Used for automated checks.
+const HIDDEN = process.env.CC_HIDDEN === '1' && !app.isPackaged;
+
 // userData must be fixed before 'ready'. Pin it to %APPDATA%/Command Center in
 // dev and packaged builds alike, so cli.js finds the same settings.json.
-app.setPath('userData', join(app.getPath('appData'), APP_FOLDER));
+app.setPath('userData', HIDDEN ? join(tmpdir(), 'command-center-hidden') : join(app.getPath('appData'), APP_FOLDER));
 app.setAppUserModelId('io.github.gativrek.commandcenter');
 
 protocol.registerSchemesAsPrivileged([
@@ -119,10 +128,12 @@ async function createWindow() {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: false,
+      offscreen: HIDDEN,   // hidden runs still paint, so they can be screenshotted
     },
   });
 
   win.once('ready-to-show', () => {
+    if (HIDDEN) return;
     if (saved?.maximized) win.maximize();
     win.show();
   });
@@ -212,7 +223,39 @@ async function readConfig() {
   return r;
 }
 
-handle('cc:state.get', async () => buildState((await readConfig()).data));
+// One state build serves every caller that asks while it runs: the Shipping
+// view and the heatmap both need it on each refresh, and git is the slow part.
+let stateRun = null;
+function sharedState() {
+  stateRun ||= readConfig().then(({ data }) => buildState(data)).finally(() => { stateRun = null; });
+  return stateRun;
+}
+
+handle('cc:state.get', () => sharedState());
+
+// Heatmap (SPECS 8.6). Cached per repo by HEAD sha in userData/cache (3.6);
+// a cache that can't be read or written only costs a slower load.
+const heatCachePath = () => join(userData(), 'cache', 'heatmap.json');
+let heatRun = null;
+
+async function computeHeatmap() {
+  const state = await sharedState();
+  const { settings } = await loadSettings(userData());
+  const { emails } = await resolveAuthorEmails(settings.heatmapAuthorEmails);
+  const cache = await read(heatCachePath()).then((r) => r.data, () => null);
+  // Project folders outside every root join here once projects exist (Phase 2).
+  const { heatmap, cache: next, stats } = await buildHeatmap({ state, emails, cache, today: localToday() });
+  try {
+    await mkdir(dirname(heatCachePath()), { recursive: true });
+    await writeAtomic(heatCachePath(), Buffer.from(JSON.stringify(next), 'utf8'));
+  } catch { /* the cache is optional */ }
+  return { heatmap, stats, emails };
+}
+
+handle('cc:heatmap.get', () => {
+  heatRun ||= computeHeatmap().finally(() => { heatRun = null; });
+  return heatRun;
+});
 
 handle('cc:decide', async (args) => {
   const { data: cfg, version } = await readConfig();
@@ -242,8 +285,22 @@ handle('cc:setup.choose', async () => {
   await saveSettings(userData(), { dataDir: dir });
   dataDir = dir;
   setupInfo = { needsSetup: false };
+  startWatching();
   return { chosen: true, dataDir };
 });
+
+/* ── Live refresh (SPECS 3.5) ──────────────────────────────────────────── */
+
+let watcher = null;
+
+function startWatching() {
+  watcher?.close();
+  watcher = null;
+  if (!dataDir) return;
+  watcher = watchDataDir(dataDir, () => win?.webContents.send('cc:changed'), {
+    onError: () => { watcher = null; },   // folder gone: setup handles it on the next start
+  });
+}
 
 /* ── Start ─────────────────────────────────────────────────────────────── */
 
@@ -263,6 +320,7 @@ if (!app.requestSingleInstanceLock()) {
 
     setupInfo = await resolveAppDataDir(userData());
     dataDir = setupInfo.dataDir;
+    startWatching();
 
     await createWindow();
   });

@@ -17,6 +17,15 @@ contextBridge.exposeInMainWorld('cc', {
   state: {
     get: () => call('cc:state.get'),
   },
+  heatmap: {
+    get: () => call('cc:heatmap.get'),
+  },
+  /** cb() runs when config.json or projects.json changes on disk. Returns an unsubscribe. */
+  onChanged: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('cc:changed', listener);
+    return () => ipcRenderer.removeListener('cc:changed', listener);
+  },
   decide: ({ root, dir, decision }) => call('cc:decide', { root, dir, decision }),
   undo: ({ root, dir }) => call('cc:undo', { root, dir }),
   setup: {
