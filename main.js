@@ -434,7 +434,7 @@ function startWatching() {
   watcher?.close();
   watcher = null;
   if (!dataDir) return;
-  watcher = watchDataDir(dataDir, () => win?.webContents.send('cc:changed'), {
+  watcher = watchDataDir(dataDir, (names) => win?.webContents.send('cc:changed', names), {
     onError: () => { watcher = null; },   // folder gone: setup handles it on the next start
   });
 }

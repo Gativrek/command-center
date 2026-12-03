@@ -4,13 +4,11 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-async function call(channel, args) {
-  const r = await ipcRenderer.invoke(channel, args);
-  if (r && r.ok) return r.value;
-  // contextBridge copies only an Error's message, so carry the code in it too.
-  const err = new Error(r ? r.error : 'No answer from the app.');
-  err.code = r ? r.code : 'ERROR';
-  throw err;
+// Returns main's { ok, value } / { ok: false, error, code } as plain data.
+// An Error thrown across contextBridge keeps only its message, so the code
+// would be lost; public/cc.js turns failures into errors on the page side.
+function call(channel, args) {
+  return ipcRenderer.invoke(channel, args);
 }
 
 contextBridge.exposeInMainWorld('cc', {
@@ -20,9 +18,9 @@ contextBridge.exposeInMainWorld('cc', {
   heatmap: {
     get: () => call('cc:heatmap.get'),
   },
-  /** cb() runs when config.json or projects.json changes on disk. Returns an unsubscribe. */
+  /** cb(names) runs when config.json or projects.json changes on disk. Returns an unsubscribe. */
   onChanged: (cb) => {
-    const listener = () => cb();
+    const listener = (_event, names) => cb(Array.isArray(names) ? names.filter((n) => typeof n === 'string') : []);
     ipcRenderer.on('cc:changed', listener);
     return () => ipcRenderer.removeListener('cc:changed', listener);
   },
