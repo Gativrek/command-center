@@ -1,16 +1,62 @@
 {
   "name": "command-center",
-  "version": "1.0.0",
+  "productName": "Command Center",
+  "version": "2.0.0-dev",
   "private": true,
   "description": "Personal command center — tracks what's finished but not shipped, and what's publicly visible.",
+  "author": "Gabriel Vieira",
   "type": "module",
-  "main": "server.js",
+  "main": "main.js",
   "scripts": {
-    "start": "node server.js",
-    "state": "node server.js --print"
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "state": "node cli.js",
+    "test": "node --test"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "build": {
+    "appId": "io.github.gativrek.commandcenter",
+    "productName": "Command Center",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "cli.js",
+      "lib/**",
+      "public/**",
+      "assets/**",
+      "node_modules/marked/lib/marked.esm.js",
+      "node_modules/dompurify/dist/purify.es.mjs",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/command-center.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Command Center",
+      "installerIcon": "assets/command-center.ico",
+      "uninstallerIcon": "assets/command-center.ico"
+    }
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "marked": "18.4.0"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  }
 }
