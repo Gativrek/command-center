@@ -30,11 +30,11 @@ Done when: a commit in any watched or tracked repo shows up in today's heatmap c
 
 ### Phase 2: Projects
 - [x] lib/projects.js: validation and id generation, with tests (SPECS 3.3)
-- [ ] IPC for project create, update, archive, delete; docs.read with the path guard and its tests (SPECS 6.4)
-- [ ] New project modal and Edit project (SPECS 6.7, 6.8)
-- [ ] Project view: header, notes, docs viewer (SPECS 6.1, 6.4, 6.6)
-- [ ] Sidebar project list with status dots and the Archived disclosure (SPECS 4)
-- [ ] Suggestions banner with Add and Ignore (SPECS 6.9)
+- [x] IPC for project create, update, archive, delete; docs.read with the path guard and its tests (SPECS 6.4) (file-symlink case skips without Developer Mode; junction case runs)
+- [x] New project modal and Edit project (SPECS 6.7, 6.8)
+- [x] Project view: header, notes, docs viewer (SPECS 6.1, 6.4, 6.6)
+- [x] Sidebar project list with status dots and the Archived disclosure (SPECS 4)
+- [x] Suggestions banner with Add and Ignore (SPECS 6.9) (hidden run on a throwaway data folder: hand edit reloads without restart; stale form save refused with the conflict message, input kept)
 
 Done when: Gabriel creates a project without a folder (a paper) and one from a suggestion (Momenta), and a hand edit of projects.json while the app is open appears without a restart and makes a stale form save fail with the conflict message.
 

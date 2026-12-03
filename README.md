@@ -102,6 +102,14 @@ The tradeoff was deliberate: a `readySince` field you have to remember to set is
 
 Everything git can't know lives in `config.json`: repo intent, non-repo stalls, the ladder, research, writing. Edit the file and the window refreshes by itself: the app watches `config.json` (and `projects.json`) and reloads when either changes. Git-derived numbers refresh when the window regains focus (at most every 30 s), on F5 or the Refresh button, and after any change the app makes.
 
+## Projects
+
+Projects live in `projects.json`, next to `config.json`. Create one with **+ New project** in the sidebar (a name, and optionally a folder and a deadline), or with **Add** on a suggestion: Overview lists folders in your track roots that have a `ROADMAP.md` or `KICKOFF.md` but no project yet. **Ignore** stops suggesting a folder.
+
+A project's page shows its folder, deadline countdown and git state, a notes box (saved when you click away), and its docs (README, KICKOFF, GOALS, SPECS, ROADMAP, PROGRESS, DECISIONS, CLAUDE) rendered read-only. Images in docs show as `[image: alt]`. **Edit** renames, moves, archives or deletes a project; deleting removes the entry only, never files.
+
+You can edit `projects.json` by hand, or let `/cc` do it, while the app is open: it reloads by itself. If you save a form after the file changed underneath it, the save is refused with "Changed outside the app" and your input stays in the form. If the file is invalid, the app says what's wrong and won't write to it until it's fixed.
+
 ## Overview and shortcuts
 
 The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the v1 page). Overview shows a commit heatmap for the last 53 weeks across every git repo the app sees, with an **All / Public** toggle; Public counts only repos that Proof of work counts as published. Commits are filtered to your author email: `heatmapAuthorEmails` in settings, otherwise `git config --global user.email`. Heatmap results are cached in `%APPDATA%/Command Center/cache/`, which is safe to delete.
@@ -125,6 +133,8 @@ lib/decisions.js     the Needs a decision rules
 lib/heatmap.js       commit counts per day
 lib/watch.js         live refresh on config changes
 lib/dates.js         calendar-date helpers
+lib/projects.js      projects.json rules: validation, ids, changes, suggestions
+lib/docs.js          project docs and the guard on reading them
 config.json          everything git can't know
 public/              the page: app.js (shell), views/, components/
 assets/              app and installer icons
@@ -133,7 +143,7 @@ test/                node:test suites
 
 v2 is specified in `SPECS.md` and tracked in `ROADMAP.md`.
 
-For automated checks during development, `CC_HIDDEN=1 npm start` runs the app without showing a window, with its own temporary profile, so it never touches or focuses a copy that is open.
+For automated checks during development, `CC_HIDDEN=1 npm start` runs the app without showing a window, with its own temporary profile, so it never touches or focuses a copy that is open. Add `CC_DATA_DIR=<folder>` to point it at a throwaway data folder instead of the real one.
 
 ## Not in v1
 
