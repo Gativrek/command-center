@@ -40,6 +40,7 @@ lib/                 plain Node ESM, no Electron imports, so cli.js and tests ru
   git.js derive.js   v1, kept
   store.js           versioned atomic JSON IO (3.4)
   settings.js        settings.json and data-folder resolution (3.1)
+  decisions.js       v1 decide/undo rules as pure functions (5)
   projects.js        projects.json validation, ids, queries (3.3)
   roadmap.js         roadmap parsing and tick history (7)
   heatmap.js         commit counts per day (8.6)

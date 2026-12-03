@@ -9,12 +9,12 @@ This file is parsed by the app (SPECS 7): keep `### Phase N: Title` headings and
 ### Phase 0: Baseline and Electron shell
 - [ ] `git init`, `.gitignore` (`node_modules/`, `dist/`, `*.tmp`), commit v1 unchanged as `chore: v1 baseline`
 - [ ] package.json: add electron, electron-builder, marked, dompurify; scripts start, dist, state, test (SPECS 2.3, 2.4)
-- [ ] main.js: window, single-instance lock, remembered window bounds, security settings, CSP and the app:// scheme (SPECS 2.2)
+- [x] main.js: window, single-instance lock, remembered window bounds, security settings, CSP and the app:// scheme (SPECS 2.2)
 - [x] lib/store.js: versioned atomic IO and ConflictError, with tests (SPECS 3.4)
-- [ ] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5)
-- [ ] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
+- [x] preload.cjs bridge; IPC for state, decide and undo with the v1 rules (SPECS 5) (rules in lib/decisions.js, tested; Go quiet and Too small + Undo verified to restore config.json byte for byte)
+- [x] lib/settings.js: settings.json, dataDir resolution, first-run folder picker (SPECS 3.1)
 - [x] cli.js replaces `server.js --print`; `npm run state` output identical to v1 (verified by diff against `server.js --print` on the same config.json, ignoring `generatedAt`)
-- [ ] Renderer uses `window.cc`; every v1 panel renders as before
+- [x] Renderer uses `window.cc`; every v1 panel renders as before (counts match `npm run state`; fixed v1's `[hidden]` being overridden by component CSS)
 - [ ] Remove server.js and Command Center.cmd; update README (layout, how to run and package; drop the "no .exe" paragraph and the zero-dependency claims)
 - [ ] `npm run dist` builds the NSIS installer; the installed app starts from the Start menu
 
