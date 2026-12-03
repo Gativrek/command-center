@@ -10,101 +10,143 @@
 </head>
 <body>
 
-<header class="bar">
-  <div class="bar-id">
-    <span class="dot" aria-hidden="true"></span>
-    <h1>Command Center</h1>
-  </div>
-  <div class="bar-meta">
-    <span id="stamp" class="stamp">reading git…</span>
-    <button id="theme" type="button" class="ghost" aria-label="Switch theme">Theme</button>
-  </div>
-</header>
+<div class="app">
 
-<section id="setup" class="panel setup" hidden>
-  <div class="panel-head">
-    <h2>Choose your data folder</h2>
-    <p class="sub" id="setup-sub">Command Center reads <code>config.json</code> from a folder you choose. Pick the folder that holds it.</p>
-  </div>
-  <div class="setup-actions">
-    <button id="setup-choose" type="button" class="ghost">Choose folder…</button>
-    <span id="setup-error" class="setup-error" hidden></span>
-  </div>
-</section>
-
-<main id="main" hidden>
-
-  <section class="panel panel-hero">
-    <div class="panel-head">
-      <h2>Last mile</h2>
-      <p class="sub">Finished. Not out. Sorted by how long it's been sitting.</p>
+  <nav class="sidebar" aria-label="Views">
+    <div class="side-id">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="side-name">Command Center</span>
     </div>
-    <div id="lastmile" class="stack"></div>
-    <div id="undeclared" class="ask" hidden></div>
-  </section>
+    <a class="side-link" href="#/overview" data-route="overview">Overview <kbd>Ctrl 1</kbd></a>
+    <a class="side-link" href="#/shipping" data-route="shipping">Shipping <kbd>Ctrl 2</kbd></a>
+  </nav>
 
-  <div class="split">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Proof of work</h2>
-        <p class="sub">Only what someone hiring you can click.</p>
+  <div class="content">
+
+    <header class="bar">
+      <div class="bar-id">
+        <h1 id="view-title">Overview</h1>
       </div>
-      <div id="proof"></div>
+      <div class="bar-meta">
+        <span id="stamp" class="stamp">reading git…</span>
+        <button id="refresh" type="button" class="ghost" title="Refresh (F5)">Refresh</button>
+        <button id="theme" type="button" class="ghost" aria-label="Switch theme">Theme</button>
+      </div>
+    </header>
+
+    <section id="setup" class="panel setup" hidden>
+      <div class="panel-head">
+        <h2>Choose your data folder</h2>
+        <p class="sub" id="setup-sub">Command Center reads <code>config.json</code> from a folder you choose. Pick the folder that holds it.</p>
+      </div>
+      <div class="setup-actions">
+        <button id="setup-choose" type="button" class="ghost">Choose folder…</button>
+        <span id="setup-error" class="setup-error" hidden></span>
+      </div>
     </section>
 
-    <section class="panel">
+    <p id="error" class="error" hidden></p>
+
+    <main>
+
+      <section id="view-overview" class="view" data-view="overview" hidden>
+        <section class="panel">
+          <div class="panel-head panel-head-row">
+            <div>
+              <h2>Activity</h2>
+              <p class="sub" id="heat-sub">Commits per day across every repo, last 53 weeks.</p>
+            </div>
+            <div class="seg" role="group" aria-label="Which repos to count">
+              <button type="button" class="seg-btn" data-heat-mode="all" aria-pressed="true">All</button>
+              <button type="button" class="seg-btn" data-heat-mode="public" aria-pressed="false">Public</button>
+            </div>
+          </div>
+          <div id="heatmap" class="heat-host"><p class="sub">Reading git…</p></div>
+        </section>
+
+        <section class="panel panel-quiet">
+          <div class="panel-head">
+            <h2>Next steps</h2>
+            <p class="sub">Next steps, the timeline and the calendar appear here once there are projects.</p>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-shipping" class="view" data-view="shipping" hidden>
+
+    <section class="panel panel-hero">
       <div class="panel-head">
-        <h2>The ladder</h2>
-        <p class="sub">Why the rest of this page matters.</p>
+        <h2>Last mile</h2>
+        <p class="sub">Finished. Not out. Sorted by how long it's been sitting.</p>
       </div>
-      <ol id="ladder" class="ladder"></ol>
-      <div class="panel-head panel-head-inset">
-        <h2>Research &amp; writing</h2>
-      </div>
-      <div id="research" class="stack-tight"></div>
+      <div id="lastmile" class="stack"></div>
+      <div id="undeclared" class="ask" hidden></div>
     </section>
+  
+    <div class="split">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Proof of work</h2>
+          <p class="sub">Only what someone hiring you can click.</p>
+        </div>
+        <div id="proof"></div>
+      </section>
+  
+      <section class="panel">
+        <div class="panel-head">
+          <h2>The ladder</h2>
+          <p class="sub">Why the rest of this page matters.</p>
+        </div>
+        <ol id="ladder" class="ladder"></ol>
+        <div class="panel-head panel-head-inset">
+          <h2>Research &amp; writing</h2>
+        </div>
+        <div id="research" class="stack-tight"></div>
+      </section>
+    </div>
+  
+    <section id="watch-section" class="panel" hidden>
+      <div class="panel-head">
+        <h2 id="watch-title">Watched</h2>
+        <p class="sub" id="watch-sub"></p>
+      </div>
+      <div id="watched" class="watch-groups"></div>
+    </section>
+  
+    <section class="panel panel-quiet">
+      <div class="panel-head">
+        <h2>All repos</h2>
+        <p class="sub">A repo you've pushed counts as public automatically; anything else is whatever you declared in <code>config.json</code>. Private, quiet and local-only projects are never counted as stalled.</p>
+      </div>
+      <div class="tablewrap">
+        <table id="repos">
+          <thead>
+            <tr>
+              <th scope="col">Repo</th>
+              <th scope="col">State</th>
+              <th scope="col">Branch</th>
+              <th scope="col" class="num">Commits</th>
+              <th scope="col" class="num">This month</th>
+              <th scope="col" class="num">Last touched</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+        <footer class="foot">
+          <span>Derived from local git on each refresh. Hand-written facts live in <code>config.json</code>.</span>
+          <span id="ghnote"></span>
+        </footer>
+      </section>
+
+    </main>
+
   </div>
-
-  <section id="watch-section" class="panel" hidden>
-    <div class="panel-head">
-      <h2 id="watch-title">Watched</h2>
-      <p class="sub" id="watch-sub"></p>
-    </div>
-    <div id="watched" class="watch-groups"></div>
-  </section>
-
-  <section class="panel panel-quiet">
-    <div class="panel-head">
-      <h2>All repos</h2>
-      <p class="sub">A repo you've pushed counts as public automatically; anything else is whatever you declared in <code>config.json</code>. Private, quiet and local-only projects are never counted as stalled.</p>
-    </div>
-    <div class="tablewrap">
-      <table id="repos">
-        <thead>
-          <tr>
-            <th scope="col">Repo</th>
-            <th scope="col">State</th>
-            <th scope="col">Branch</th>
-            <th scope="col" class="num">Commits</th>
-            <th scope="col" class="num">This month</th>
-            <th scope="col" class="num">Last touched</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
-
-</main>
-
-<p id="error" class="error" hidden></p>
+</div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-<footer class="foot">
-  <span>Derived from local git on each refresh. Hand-written facts live in <code>config.json</code>.</span>
-  <span id="ghnote"></span>
-</footer>
 
 <script src="/app.js" type="module"></script>
 </body>
