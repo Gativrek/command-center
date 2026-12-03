@@ -32,6 +32,12 @@ contextBridge.exposeInMainWorld('cc', {
     ignore: ({ baseVersion, folder }) => call('cc:projects.ignore', { baseVersion, folder }),
     suggestions: () => call('cc:suggestions.get'),
   },
+  milestones: {
+    add: ({ baseVersion, id, title, start, end, note }) => call('cc:milestones.add', { baseVersion, id, title, start, end, note }),
+    update: ({ baseVersion, id, milestoneId, patch }) => call('cc:milestones.update', { baseVersion, id, milestoneId, patch }),
+    remove: ({ baseVersion, id, milestoneId }) => call('cc:milestones.delete', { baseVersion, id, milestoneId }),
+    setDone: ({ baseVersion, id, milestoneId, done }) => call('cc:milestones.setDone', { baseVersion, id, milestoneId, done }),
+  },
   project: {
     info: (id) => call('cc:project.info', id),
     openFolder: (id) => call('cc:project.openFolder', id),

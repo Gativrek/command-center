@@ -16,7 +16,7 @@ import { buildState } from './lib/derive.js';
 import { readProject } from './lib/git.js';
 import {
   validate, emptyProjects, createProject, updateProject, deleteProject, ignoreFolder, projectDot, suggestions,
-  ProjectError,
+  addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, ProjectError,
 } from './lib/projects.js';
 import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError } from './lib/docs.js';
 import { read, write, writeAtomic, ConflictError } from './lib/store.js';
@@ -345,6 +345,19 @@ handle('cc:projects.update', (args) => changeProjects(args, (data) => updateProj
 handle('cc:projects.delete', (args) => changeProjects(args, (data) => deleteProject(data, str(args.id, 'Project id'))));
 
 handle('cc:projects.ignore', (args) => changeProjects(args, (data) => ignoreFolder(data, str(args.folder, 'Folder'))));
+
+// Milestones (SPECS 6.3). Main supplies today for ticks: the renderer never dates anything.
+const milestoneIds = (args) => [str(args.id, 'Project id'), str(args.milestoneId, 'Milestone id')];
+
+handle('cc:milestones.add', (args) => changeProjects(args, (data) =>
+  addMilestone(data, str(args.id, 'Project id'), { title: args.title, start: args.start || null, end: args.end, note: args.note || '' })));
+
+handle('cc:milestones.update', (args) => changeProjects(args, (data) => updateMilestone(data, ...milestoneIds(args), args.patch)));
+
+handle('cc:milestones.delete', (args) => changeProjects(args, (data) => deleteMilestone(data, ...milestoneIds(args))));
+
+handle('cc:milestones.setDone', (args) => changeProjects(args, (data) =>
+  setMilestoneDone(data, ...milestoneIds(args), args.done, localToday())));
 
 // Header line, docs and root .md files for the project view (SPECS 6.1, 6.4, 6.7).
 handle('cc:project.info', async (id) => {
