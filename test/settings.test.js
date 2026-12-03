@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, rm, mkdir, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  normalize, loadSettings, saveSettings, resolveAppDataDir, resolveCliDataDir, DEFAULTS, APP_FOLDER,
+} from '../lib/settings.js';
+
+async function tempDir(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'cc-settings-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('normalize fills defaults and drops values of the wrong type', () => {
+  const s = normalize({
+    dataDir: '', claude: { command: 42, useCc: false, timeoutSec: -1 },
+    workloadWarn: 'many', heatmapAuthorEmails: ['a@b.c', 3, ''],
+    windowBounds: { x: 1, y: 2, width: 0, height: 5 },
+  });
+  assert.equal(s.dataDir, DEFAULTS.dataDir);
+  assert.deepEqual(s.claude, { command: 'claude', useCc: false, timeoutSec: 300 });
+  assert.equal(s.workloadWarn, 3);
+  assert.deepEqual(s.heatmapAuthorEmails, ['a@b.c']);
+  assert.equal(s.windowBounds, undefined);
+});
+
+test('normalize keeps valid window bounds', () => {
+  const s = normalize({ windowBounds: { x: -5, y: 10, width: 800, height: 600, maximized: true } });
+  assert.deepEqual(s.windowBounds, { x: -5, y: 10, width: 800, height: 600, maximized: true });
+});
+
+test('load of a missing or corrupt file gives defaults and exists: false', async (t) => {
+  const ud = await tempDir(t);
+  assert.equal((await loadSettings(ud)).exists, false);
+  await writeFile(join(ud, 'settings.json'), '{bad');
+  const r = await loadSettings(ud);
+  assert.equal(r.exists, false);
+  assert.equal(r.settings.workloadWarn, 3);
+});
+
+test('save merges a patch, including nested claude settings', async (t) => {
+  const ud = join(await tempDir(t), 'nested', 'userData');
+  await saveSettings(ud, { workloadWarn: 4 });
+  const s = await saveSettings(ud, { claude: { timeoutSec: 60 } });
+  assert.equal(s.workloadWarn, 4);
+  assert.deepEqual(s.claude, { command: 'claude', useCc: true, timeoutSec: 60 });
+  assert.ok((await readFile(join(ud, 'settings.json'), 'utf8')).endsWith('}\n'));
+});
+
+test('first run uses the default folder silently when it has config.json', async (t) => {
+  const base = await tempDir(t);
+  const ud = join(base, 'ud');
+  const def = join(base, 'data');
+  await mkdir(def);
+  await writeFile(join(def, 'config.json'), '{}');
+  assert.deepEqual(await resolveAppDataDir(ud, { defaultDir: def }), { dataDir: def, needsSetup: false });
+  assert.equal((await loadSettings(ud)).settings.dataDir, def, 'recorded in settings.json');
+});
+
+test('first run without config.json in the default folder needs setup', async (t) => {
+  const base = await tempDir(t);
+  const r = await resolveAppDataDir(join(base, 'ud'), { defaultDir: join(base, 'nothing') });
+  assert.deepEqual(r, { dataDir: null, needsSetup: true });
+});
+
+test('a saved dataDir without config.json needs setup and names the missing folder', async (t) => {
+  const base = await tempDir(t);
+  const ud = join(base, 'ud');
+  await saveSettings(ud, { dataDir: join(base, 'gone') });
+  const r = await resolveAppDataDir(ud, { defaultDir: join(base, 'nothing') });
+  assert.equal(r.needsSetup, true);
+  assert.equal(r.missing, join(base, 'gone'));
+});
+
+test('cli data folder: env, then settings.json, then fallback', async (t) => {
+  const appdata = await tempDir(t);
+  const env = { APPDATA: appdata };
+  assert.equal(await resolveCliDataDir({ env, fallback: 'FALLBACK' }), 'FALLBACK');
+  await saveSettings(join(appdata, APP_FOLDER), { dataDir: 'D:/from-settings' });
+  assert.equal(await resolveCliDataDir({ env, fallback: 'FALLBACK' }), 'D:/from-settings');
+  assert.equal(await resolveCliDataDir({ env: { ...env, CC_DATA_DIR: 'E:/env' }, fallback: 'FALLBACK' }), 'E:/env');
+});
