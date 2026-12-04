@@ -115,3 +115,78 @@ test('the .cmd shell fallback runs with quoted arguments', async (t) => {
   assert.equal(r.ok, true, r.text);
   assert.deepEqual(log(dir)[0].argv.slice(-2), ['--append-system-prompt', IN_APP_PROMPT], 'the prompt arrives as one argument');
 });
+
+/* ── Safety net (SPECS 9.4, 12) ─────────────────────────────────────────── */
+
+import { snapshot, checkTurn, undoTurn, lineDiff, changedKeys } from '../lib/claude.js';
+
+const CONFIG = `${JSON.stringify({ repoRoot: 'C:/Code', stalls: [] }, null, 2)}\n`;
+const PROJECTS = `${JSON.stringify({ version: 1, projects: [{ id: 'a', name: 'A', folder: null, deadline: null, roadmap: null, notes: '', archived: false, milestones: [] }], ignoredFolders: [] }, null, 2)}\n`;
+
+async function dataDir(t) {
+  const dir = await tempDir(t);
+  writeFileSync(join(dir, 'config.json'), CONFIG);
+  writeFileSync(join(dir, 'projects.json'), PROJECTS);
+  return dir;
+}
+const read = (dir, f) => readFileSync(join(dir, f), 'utf8');
+
+async function guardedTurn(dir, text) {
+  const snap = await snapshot(dir);
+  await turn(dir, text).done;
+  return { snap, result: await checkTurn(dir, snap) };
+}
+
+test('a valid edit: a Changes line per file, with keys and line counts', async (t) => {
+  const dir = await dataDir(t);
+  const { result } = await guardedTurn(dir, 'EDIT_CONFIG and EDIT_PROJECTS');
+  assert.equal(result.restored, undefined);
+  assert.deepEqual(result.changes.map((c) => [c.file, c.keys.join(','), c.added, c.removed]), [
+    ['config.json', 'note', 2, 1],   // the new key, plus a comma on the line above
+    ['projects.json', 'projects', 1, 1],
+  ]);
+  assert.match(read(dir, 'config.json'), /edited by fake claude/);
+});
+
+test('no edit: no changes', async (t) => {
+  const dir = await dataDir(t);
+  const { result } = await guardedTurn(dir, 'just talk');
+  assert.deepEqual(result.changes, []);
+});
+
+test('an invalid edit is restored: broken JSON, or projects.json failing its rules', async (t) => {
+  for (const kind of ['CORRUPT', 'BAD_PROJECTS', 'EDIT_PROJECTS and CORRUPT']) {
+    const dir = await dataDir(t);
+    const { result } = await guardedTurn(dir, kind);
+    assert.match(result.restored, /^Claude's edit was invalid and was undone: /, kind);
+    assert.equal(read(dir, 'config.json'), CONFIG, `${kind}: config restored`);
+    assert.equal(read(dir, 'projects.json'), PROJECTS, `${kind}: projects restored, even if valid`);
+  }
+});
+
+test('the safety net also covers a stopped turn', async (t) => {
+  const dir = await dataDir(t);
+  const snap = await snapshot(dir);
+  writeFileSync(join(dir, 'config.json'), '{ "half": ');   // as if killed mid-edit
+  const result = await checkTurn(dir, snap);
+  assert.match(result.restored, /config\.json is not valid JSON/);
+  assert.equal(read(dir, 'config.json'), CONFIG);
+});
+
+test('undo restores both files; refused once either changed since', async (t) => {
+  const dir = await dataDir(t);
+  const first = await guardedTurn(dir, 'EDIT_CONFIG');
+  await undoTurn(dir, first.snap, first.result.after);
+  assert.equal(read(dir, 'config.json'), CONFIG);
+
+  const second = await guardedTurn(dir, 'EDIT_CONFIG');
+  writeFileSync(join(dir, 'projects.json'), PROJECTS.replace('"A"', '"A2"'));   // the app or a hand edit, later
+  await assert.rejects(undoTurn(dir, second.snap, second.result.after), (err) => err.code === 'CONFLICT' && /Changed since; undo by hand or ask Claude/.test(err.message));
+  assert.match(read(dir, 'config.json'), /edited by fake claude/, 'nothing restored');
+});
+
+test('lineDiff and changedKeys', () => {
+  assert.deepEqual(lineDiff('a\nb\nc', 'a\nc\nd\ne'), { added: 2, removed: 1 });
+  assert.deepEqual(lineDiff('', 'x'), { added: 1, removed: 0 });
+  assert.deepEqual(changedKeys('{"a":1,"b":[1]}', '{"a":1,"b":[2],"c":0}'), ['b', 'c']);
+});
