@@ -498,7 +498,12 @@ handle('cc:undo', async (args) => {
   return true;
 });
 
-handle('cc:setup.status', async () => ({ ...setupInfo, dataDir, defaultDir: DEFAULT_DATA_DIR }));
+// SPECS 3.7: one check at startup; each git call already treats failure as "can't tell".
+const gitFound = new Promise((done) => {
+  execFile('git', ['--version'], { windowsHide: true, timeout: 10000 }, (err) => done(!err));
+});
+
+handle('cc:setup.status', async () => ({ ...setupInfo, dataDir, defaultDir: DEFAULT_DATA_DIR, gitFound: await gitFound }));
 
 handle('cc:setup.choose', async () => {
   const result = await dialog.showOpenDialog(win, {

@@ -371,7 +371,8 @@ function paintRoadmap(p) {
   }
   const r = roadmap;
   if (r.error) {
-    sub.textContent = r.error;
+    const gone = info && infoFor === p.id && !info.folderExists;
+    sub.textContent = gone ? 'The project folder was not found, so the roadmap can\'t be read. Use Edit to point it at the right folder.' : r.error;
     host.replaceChildren();
     return;
   }

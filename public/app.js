@@ -91,7 +91,8 @@ function projectLink(p) {
 }
 
 function paintProjects() {
-  $('#side-projects').replaceChildren(...activeProjects().map(projectLink));
+  const active = activeProjects();
+  $('#side-projects').replaceChildren(...(active.length ? active.map(projectLink) : [el('p', 'side-empty', P.invalid ? 'projects.json needs fixing' : 'No projects yet')]));
   const archived = archivedProjects();
   $('#side-archived').hidden = !archived.length;
   $('#side-archived-list').replaceChildren(...archived.map(projectLink));
@@ -247,6 +248,7 @@ initProjectView();
 initSettings();
 initChat();
 const status = await cc.setup.status();
+$('#git-missing').hidden = status.gitFound !== false;
 if (status.needsSetup) {
   showSetup(status);
 } else {

@@ -70,9 +70,11 @@ function paintNext() {
     });
   }
   const total = cards.length + nothing.length;
+  // No projects: this panel stands in for Next steps, Timeline and Calendar (SPECS 4).
+  $('#next-title').textContent = total ? 'Next steps' : 'No projects yet';
   $('#next-sub').textContent = total
     ? `${cards.length} of ${total} ${plural(total, 'project')} with something next. Overdue first, then by the nearest date.`
-    : 'No projects yet. Create one with + New project in the sidebar.';
+    : `Create one with + New project${$('#suggestions').hidden ? '' : ', or add a suggested folder above'}.`;
 }
 
 /* ── Timeline and workload ─────────────────────────────────────────────── */
