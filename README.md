@@ -110,6 +110,8 @@ A project's page shows its folder, deadline countdown and git state, a notes box
 
 **Timeline** charts the project's milestones by end date: a bar when a milestone has a start and an end, a diamond when it has only an end. Upcoming ones are in the accent colour, overdue ones in red and done ones greyed out. Lines mark today and the deadline. **1M / 3M / 6M** show 30, 91 or 182 days with today a third of the way in, and **All** fits every date; the choice is remembered per project. Anything outside the range shows an arrow at the edge rather than vanishing. Below the chart, tick a milestone to mark it done (dated today), and use **Edit**, **Delete** or the add row for the rest. Clicking a milestone in the chart opens its edit row.
 
+When a project has a roadmap file (`ROADMAP.md` by default, set under **Edit**), its phases sit above the milestones in the timeline and get a **Roadmap** panel: each phase with a checked/total bar, its status, and its checklist when you expand it. Checking items stays in your editor; the app only reads the file. Phase dates come from git: the day each item's tick was committed. Done phases run from their first tick to their last, phases marked `CLOSED YYYY-MM-DD` in the heading sit at that date, and phases still in progress run up to today. A phase ticked after its roadmap left git, or not yet committed, is marked **undated**; a roadmap git never saw shows **no history**. `npm run state -- --roadmap <folder>` prints the same phases and dates without the app. The history is cached in `%APPDATA%/Command Center/cache/roadmap-history.json`, which is safe to delete.
+
 You can edit `projects.json` by hand, or let `/cc` do it, while the app is open: it reloads by itself. If you save a form after the file changed underneath it, the save is refused with "Changed outside the app" and your input stays in the form. If the file is invalid, the app says what's wrong and won't write to it until it's fixed.
 
 ## Overview and shortcuts
@@ -137,6 +139,7 @@ lib/watch.js         live refresh on config changes
 lib/dates.js         calendar-date helpers
 lib/projects.js      projects.json rules: validation, ids, changes, suggestions
 lib/docs.js          project docs and the guard on reading them
+lib/roadmap.js       roadmap phases and tick dates from git
 config.json          everything git can't know
 public/              the page: app.js (shell), views/, components/
                      (components/gantt-model.js is the chart's tested layout math)

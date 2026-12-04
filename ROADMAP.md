@@ -46,11 +46,11 @@ Done when: Gabriel creates a project without a folder (a paper) and one from a s
 Done when: a paper project with four milestones and a deadline reads correctly at 1M, 3M and 6M, and ticking a milestone moves it to the done style at once.
 
 ### Phase 4: Roadmap parsing and history
-- [ ] Copy the current ROADMAP.md of majula, momenta-excitantia-et-aura and projeto-veiculos into `test/fixtures/roadmaps/` (SPECS 7.1)
-- [ ] lib/roadmap.js parse, with fixture tests (SPECS 7.1)
-- [ ] Tick history from git, with synthetic-repo tests (SPECS 7.2, 12)
-- [ ] History cache (SPECS 3.6)
-- [ ] Phases in the Gantt and the roadmap progress list (SPECS 6.2, 6.5)
+- [x] Copy the current ROADMAP.md of majula, momenta-excitantia-et-aura and projeto-veiculos into `test/fixtures/roadmaps/` (SPECS 7.1) (copied 2026-12-03; Momenta's has CRLF endings, kept)
+- [x] lib/roadmap.js parse, with fixture tests (SPECS 7.1) (8, 10 and 9 phases; groups, CLOSED dates and statuses as in the fixture table)
+- [x] Tick history from git, with synthetic-repo tests (SPECS 7.2, 12) (plain tick, appended note, untick, added done, several in one commit, rename, look-alike items, file leaving git; `npm run state -- --roadmap <folder>` on the three real repos matches the done line)
+- [x] History cache (SPECS 3.6) (userData/cache/roadmap-history.json keyed by folder, file and HEAD; a hit skips git log, tested)
+- [x] Phases in the Gantt and the roadmap progress list (SPECS 6.2, 6.5) (hidden mode on the three real folders, both themes: Momenta 0–6 dated Nov 17, 7–9 undated, 2 and 4 active; veiculos Sep 16–20; Majula diamonds at CLOSED dates; clicking a phase opens it in the list)
 
 Done when: Momenta's view shows Phases 0–6 as dated bars from real tick dates (from git, before the roadmap left it), Phases 7–9 as done and undated, and Phases 2 and 4 as active; projeto-veiculos shows Phases 0–8 dated from 2026-09-16 to 2026-09-20; and Majula's closed phases sit at their CLOSED dates.
 
