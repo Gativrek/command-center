@@ -1,5 +1,5 @@
-// Overview (SPECS 8). So far: project suggestions (6.9) and the commit
-// heatmap. Next steps, the timeline and the calendar come in ROADMAP Phase 5.
+// Overview (SPECS 8): project suggestions (6.9) and the commit heatmap (8.6).
+// Next steps, the timeline and the calendar are in views/plan.js.
 
 import { $, el, plural, toast } from '../dom.js';
 import { P, change, editingDisabled } from '../projects.js';

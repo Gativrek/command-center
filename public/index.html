@@ -67,6 +67,45 @@
           <div id="suggest-list" class="suggest-list"></div>
         </section>
 
+        <section class="panel" id="next-panel">
+          <div class="panel-head">
+            <h2>Next steps</h2>
+            <p class="sub" id="next-sub">Overdue first, then by the nearest date.</p>
+          </div>
+          <div id="next-cards" class="next-cards"></div>
+          <p id="next-nothing" class="next-nothing" hidden></p>
+        </section>
+
+        <section class="panel" id="otl-panel" hidden>
+          <div class="panel-head panel-head-row">
+            <div>
+              <h2>Timeline</h2>
+              <p class="sub">Milestones from every project, and how many fall in each week.</p>
+            </div>
+            <div class="seg" role="group" aria-label="Time range" id="otl-range">
+              <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
+              <button type="button" class="seg-btn" data-range="3M" aria-pressed="true">3M</button>
+              <button type="button" class="seg-btn" data-range="6M" aria-pressed="false">6M</button>
+            </div>
+          </div>
+          <div id="otl" class="gantt-host"></div>
+        </section>
+
+        <section class="panel" id="cal-panel" hidden>
+          <div class="panel-head panel-head-row">
+            <div>
+              <h2 id="cal-title">Calendar</h2>
+              <p class="sub">Milestones and deadlines by day.</p>
+            </div>
+            <div class="cal-nav">
+              <button type="button" class="ghost" id="cal-prev" aria-label="Previous month">‹</button>
+              <button type="button" class="ghost" id="cal-today">Today</button>
+              <button type="button" class="ghost" id="cal-next" aria-label="Next month">›</button>
+            </div>
+          </div>
+          <div id="calendar"></div>
+        </section>
+
         <section class="panel">
           <div class="panel-head panel-head-row">
             <div>
@@ -81,12 +120,6 @@
           <div id="heatmap" class="heat-host"><p class="sub">Reading git…</p></div>
         </section>
 
-        <section class="panel panel-quiet">
-          <div class="panel-head">
-            <h2>Next steps</h2>
-            <p class="sub">Next steps, the timeline and the calendar appear here once there are projects.</p>
-          </div>
-        </section>
       </section>
 
       <section id="view-project" class="view" data-view="project" hidden>

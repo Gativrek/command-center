@@ -112,3 +112,9 @@ test('phases come first in file order, then milestones; All includes phase dates
   const three = layout({ today: TODAY, preset: '3M', width: 1200, phases, history: 'git' });
   assert.equal(three.rows[0].outside, 'left', 'an old phase keeps its row with an edge arrow');
 });
+
+test('overview range starts 14 days before today for every preset', async () => {
+  const { overviewRange } = await import('../public/components/gantt-model.js');
+  for (const [name, days] of Object.entries(PRESETS)) assert.deepEqual(overviewRange(name, TODAY), { start: '2026-11-19', days });
+  assert.equal(overviewRange('bogus', TODAY).days, 91);
+});

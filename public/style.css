@@ -984,6 +984,96 @@ td.name { color: var(--ink); font-weight: 500; }
 .rm-date { font-family: var(--mono); font-size: 11px; color: var(--ink-dim); white-space: nowrap; flex: none; }
 .rm-empty { margin: 0 0 8px 24px; font-size: 12.5px; }
 
+/* ── Next steps (SPECS 8.2) ───────────────────────────────────────────────── */
+
+.next-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.next-card {
+  display: flex; flex-direction: column; gap: 5px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  color: inherit; text-decoration: none; min-width: 0;
+}
+.next-card:hover, .next-card:focus-visible { border-color: var(--accent); background: var(--panel-quiet); }
+.next-card.is-overdue { border-left: 3px solid var(--stall); }
+.next-name { margin: 0 0 2px; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.next-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; min-width: 0; }
+.next-key {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-dim); width: 64px; flex: none;
+}
+.next-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-mid); }
+.next-nothing { margin: 12px 0 0; font-size: 13px; color: var(--ink-mid); }
+.next-nothing .next-key { width: auto; margin-right: 4px; }
+.next-nothing a { color: var(--accent); }
+
+/* ── Overview timeline and workload (SPECS 8.3, 8.4) ──────────────────────── */
+
+.otl-band { fill: transparent; }
+.otl-band.g-alt { fill: var(--panel-quiet); }
+.otl-name { cursor: pointer; }
+.otl-name:hover .g-label { fill: var(--accent); text-decoration: underline; }
+.otl-item { cursor: pointer; }
+.otl-item:hover .g-mark, .otl-item:focus-visible .g-mark { filter: brightness(1.15); stroke: var(--ink); stroke-width: 1; }
+.gantt .otl-bar-label { font-size: 11px; fill: var(--panel); font-weight: 600; pointer-events: none; }
+.gantt .g-done .otl-bar-label { fill: var(--ink); }
+.otl-deadline { cursor: pointer; }
+.gantt .otl-strip-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--ink-dim); font-weight: 400; }
+.otl-cell { stroke: var(--line); stroke-width: 1; }
+.otl-w0 .otl-cell { fill: var(--panel-quiet); }
+.otl-w1 .otl-cell { fill: var(--accent-soft); }
+.otl-w2 .otl-cell { fill: var(--accent); fill-opacity: 0.45; }
+.otl-wwarn .otl-cell { fill: var(--stall); fill-opacity: 0.8; stroke: var(--stall); }
+.gantt .otl-count { font-family: var(--mono); font-size: 11px; font-weight: 600; fill: var(--ink); }
+.gantt .otl-wwarn .otl-count { fill: var(--panel); }
+
+/* ── Calendar (SPECS 8.5) ─────────────────────────────────────────────────── */
+
+.cal-nav { display: inline-flex; gap: 4px; flex: none; }
+.cal-nav .ghost { min-width: 32px; }
+.cal { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cal-head, .cal-days, .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-head { background: var(--panel-quiet); border-bottom: 1px solid var(--line); }
+.cal-head span { padding: 5px 8px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.cal-week {
+  min-height: 92px; border-bottom: 1px solid var(--line-soft); padding-bottom: 6px;
+  background-image: linear-gradient(to right, var(--line-soft) 1px, transparent 1px);
+  background-size: calc(100% / 7) 100%;
+}
+.cal-week:last-child { border-bottom: 0; }
+.cal-day { padding: 4px 8px 2px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-mid); }
+.cal-day.out { color: var(--ink-dim); opacity: 0.55; }
+.cal-day.today { color: var(--accent); font-weight: 700; }
+.cal-day.today::after { content: ' today'; font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.cal-row { gap: 0; margin-top: 2px; }
+.cal-item {
+  margin: 0 3px; padding: 1px 6px; border-radius: 3px; font-size: 11.5px; line-height: 17px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; min-width: 0;
+}
+.cal-bar.cal-upcoming { background: var(--accent); color: var(--panel); }
+.cal-bar.cal-overdue { background: var(--stall); color: var(--panel); }
+.cal-bar.cal-done { background: var(--line); color: var(--ink-dim); text-decoration: line-through; }
+.cal-bar.cont-left { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cal-bar.cont-right { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cal-chip {
+  border: 1px solid currentColor; background: var(--panel); line-height: 15px; padding: 2px 6px;
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
+}
+.cal-chip.cal-upcoming { color: var(--accent); }
+.cal-chip.cal-overdue { color: var(--stall); }
+.cal-chip.cal-done { color: var(--ink-dim); text-decoration: line-through; }
+.cal-chip.cal-deadline { color: var(--stall); background: var(--stall-soft); border-style: dashed; font-weight: 600; }
+.cal-item:hover, .cal-item:focus-visible { filter: brightness(1.1); outline: 1px solid var(--ink-mid); outline-offset: 0; }
+.cal-more { margin: 0 3px; font-size: 11px; position: relative; }
+.cal-more summary { cursor: pointer; color: var(--ink-mid); list-style: none; padding: 0 4px; }
+.cal-more summary::-webkit-details-marker { display: none; }
+.cal-more summary:hover { color: var(--accent); }
+.cal-more-list {
+  position: absolute; z-index: 5; top: 100%; left: 0; min-width: 220px; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+.cal-more-item { padding: 3px 6px; font-size: 12px; color: var(--ink); text-decoration: none; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-more-item:hover { background: var(--accent-soft); }
+.cal-more-item.cal-overdue { color: var(--stall); }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }

@@ -83,10 +83,7 @@ export function layout({ milestones = [], phases = [], history = null, deadline 
   const range = computeRange(preset, today, { milestones, deadline, phases: dated });
   const plotLeft = labelWidth;
   const plotRight = Math.max(plotLeft + 1, width);
-  const pxPerDay = (plotRight - plotLeft) / range.days;
-  const x = (iso) => plotLeft + daysBetween(range.start, iso) * pxPerDay;
-  const mid = (iso) => x(iso) + pxPerDay / 2;
-  const inside = (px) => px >= plotLeft && px <= plotRight;
+  const { pxPerDay, x, mid, inside } = makeScale(range, plotLeft, plotRight);
   const end = addDays(range.start, range.days);   // first day after the window
 
   // Place a row's mark: a bar over whole days, a diamond mid-day, or edge info.
@@ -131,18 +128,7 @@ export function layout({ milestones = [], phases = [], history = null, deadline 
       : { date: deadline, x: dx < plotLeft ? plotLeft : plotRight, edge: dx < plotLeft ? 'left' : 'right' };
   }
 
-  // Week lines on Mondays; month labels on the 1st, plus the partial first month when there is room.
-  const weeks = [];
-  const months = [];
-  for (let i = 0; i < range.days; i++) {
-    const d = addDays(range.start, i);
-    if (weekday(d) === 0) weeks.push(x(d));
-    if (d.endsWith('-01')) months.push({ x: x(d), label: monthLabel(d) });
-  }
-  const MIN_LABEL_GAP = 40;
-  if (!range.start.endsWith('-01') && (!months.length || months[0].x - plotLeft >= MIN_LABEL_GAP)) {
-    months.unshift({ x: plotLeft, label: monthLabel(range.start) });
-  }
+  const { weeks, months } = gridMarks(range, x, plotLeft);
 
   return {
     range: { ...range, end },
@@ -157,6 +143,36 @@ export function layout({ milestones = [], phases = [], history = null, deadline 
     weeks,
     months,
   };
+}
+
+/** Whole-day scale over [plotLeft, plotRight] for `range` ({ start, days }). */
+export function makeScale(range, plotLeft, plotRight) {
+  const pxPerDay = (plotRight - plotLeft) / range.days;
+  const x = (iso) => plotLeft + daysBetween(range.start, iso) * pxPerDay;
+  return { pxPerDay, x, mid: (iso) => x(iso) + pxPerDay / 2, inside: (px) => px >= plotLeft && px <= plotRight };
+}
+
+/** Week lines on Mondays; month labels on the 1st, plus the partial first month when there is room. */
+export function gridMarks(range, x, plotLeft) {
+  const weeks = [];
+  const months = [];
+  for (let i = 0; i < range.days; i++) {
+    const d = addDays(range.start, i);
+    if (weekday(d) === 0) weeks.push(x(d));
+    if (d.endsWith('-01')) months.push({ x: x(d), label: monthLabel(d) });
+  }
+  const MIN_LABEL_GAP = 40;
+  if (!range.start.endsWith('-01') && (!months.length || months[0].x - plotLeft >= MIN_LABEL_GAP)) {
+    months.unshift({ x: plotLeft, label: monthLabel(range.start) });
+  }
+  return { weeks, months };
+}
+
+/** Overview range (SPECS 8.3): the preset's length, starting 14 days before today. */
+export const OVERVIEW_LEAD = 14;
+export function overviewRange(preset, today) {
+  const days = PRESETS[preset] || PRESETS[DEFAULT_PRESET];
+  return { start: addDays(today, -OVERVIEW_LEAD), days };
 }
 
 /** "Jan 2027" in January and for the first label, otherwise "Feb". */

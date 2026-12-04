@@ -588,7 +588,7 @@ async function loadInfo(id) {
  * Show project `id`. `fresh` re-reads the folder (git line, docs list) and
  * the open doc; projects.json updates alone only repaint.
  */
-export async function showProject(id, { fresh = false } = {}) {
+export async function showProject(id, { fresh = false, milestone = null } = {}) {
   const p = findProject(id);
   const changedProject = id !== currentId;
   if (changedProject) {
@@ -611,6 +611,7 @@ export async function showProject(id, { fresh = false } = {}) {
   $('#p-timeline').hidden = false;
   paintHeader(p);
   paintTimeline(p);
+  if (milestone) startEdit(milestone, { focus: true });   // #/p/<id>/m/<milestoneId> (SPECS 4)
   paintRoadmap(p);
   paintNotes(p);
   paintDocs(p);
@@ -632,6 +633,12 @@ export async function showProject(id, { fresh = false } = {}) {
     paintDocs(now, { reload: fresh && !changedProject });
   }
   return p;
+}
+
+/** Leaving the project view: the next visit starts fresh (no edit row left open). */
+export function leaveProject() {
+  currentId = null;
+  editing = null;
 }
 
 export function initProjectView() {

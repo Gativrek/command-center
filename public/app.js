@@ -4,7 +4,8 @@
 import { $, el } from './dom.js';
 import { renderShipping, shippingStamp } from './views/shipping.js';
 import { initOverview, renderOverview, renderSuggestions } from './views/overview.js';
-import { initProjectView, showProject } from './views/project.js';
+import { initProjectView, showProject, leaveProject } from './views/project.js';
+import { initPlan, refreshPlan } from './views/plan.js';
 import { openNewProject } from './views/project-forms.js';
 import {
   P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled,
@@ -36,10 +37,10 @@ const ROUTES = { overview: 'Overview', shipping: 'Shipping' };
 let inSetup = false;
 let hasData = false;
 
-/** { view, id }: #/overview, #/shipping, #/p/<id>; anything else is Overview. */
+/** { view, id, milestone }: #/overview, #/shipping, #/p/<id>, #/p/<id>/m/<milestoneId>; anything else is Overview. */
 function currentRoute() {
-  const p = location.hash.match(/^#\/p\/([a-z0-9-]+)$/);
-  if (p) return { view: 'project', id: p[1] };
+  const p = location.hash.match(/^#\/p\/([a-z0-9-]+)(?:\/m\/([a-z0-9-]+))?$/);
+  if (p) return { view: 'project', id: p[1], milestone: p[2] || null };
   const m = location.hash.match(/^#\/([a-z]+)$/);
   return { view: m && ROUTES[m[1]] ? m[1] : 'overview', id: null };
 }
@@ -58,7 +59,12 @@ function route({ fresh = false } = {}) {
   const title = r.view === 'project' ? findProject(r.id)?.name || 'Project' : ROUTES[r.view];
   $('#view-title').textContent = title;
   document.title = `${title} · Command Center`;
-  if (r.view === 'project' && !inSetup) showProject(r.id, { fresh });
+  if (r.view !== 'project') leaveProject();
+  if (r.view === 'project' && !inSetup) {
+    showProject(r.id, { fresh, milestone: r.milestone });
+    // The milestone part is a one-time instruction: drop it so a later repaint doesn't reopen the row.
+    if (r.milestone) history.replaceState(null, '', `#/p/${r.id}`);
+  }
 }
 
 window.addEventListener('hashchange', () => route());
@@ -94,6 +100,7 @@ function paintProjects() {
 }
 
 onProjectsChanged(paintProjects);
+onProjectsChanged(refreshPlan);
 
 $('#new-project').addEventListener('click', () => { if (!editingDisabled()) openNewProject(); });
 
@@ -226,6 +233,7 @@ function showSetup(status) {
 /* ── Start ────────────────────────────────────────────────────────────────── */
 
 initOverview();
+initPlan();
 initProjectView();
 const status = await cc.setup.status();
 if (status.needsSetup) {
