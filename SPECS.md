@@ -320,10 +320,11 @@ A drawer on the right (Ctrl+K). Shows the conversation (Gabriel's messages, and 
 
 ### 9.3 Running a turn
 
-- Command: `settings.claude.command` (default `claude`). On Windows, resolve it with `where`. If it resolves to a `.exe`, spawn with `shell: false`. If it resolves to a `.cmd` shim, Node refuses to spawn it without a shell: spawn with `shell: true`, where every argument is an app-controlled string with paths quoted, and the user's text never appears in the arguments.
+- Command: `settings.claude.command` (default `claude`). On Windows, resolve it with `where` and take the first result ending in `.exe` or `.cmd` (`where` also lists extensionless shell scripts, which Windows cannot run). A `.exe` is spawned with `shell: false`. An npm `.cmd` shim (as Claude Code installs, `node_modules\@anthropic-ai\claude-codein\claude.exe` beside it) is resolved to that `claude.exe`, also spawned with `shell: false`. Only an unrecognised `.cmd` is spawned with `shell: true`, where every argument is an app-controlled string with paths quoted. In every case the user's text never appears in the arguments.
 - Working directory: `dataDir`.
 - Arguments:
   - `-p --output-format json`
+  - `--tools Read,Edit` (the built-in tools that exist at all) and `--permission-mode dontAsk` (anything not allowed below is denied, whatever the user's settings default to)
   - `--allowedTools "Read,Edit(./config.json),Edit(./projects.json)"` (paths relative to the working directory)
   - `--append-system-prompt "<in-app prompt>"` (below)
   - `--resume <session_id>` on every turn after the first, using `session_id` from the previous turn's JSON
@@ -332,12 +333,12 @@ A drawer on the right (Ctrl+K). Shows the conversation (Gabriel's messages, and 
 
   > You are running inside the Command Center desktop app, not a terminal. The derived state is attached to the first message as JSON; do not run commands to get it. AskUserQuestion is not available: ask your questions as plain text and end your turn; the answer arrives as the next message. Do not launch or restart the app; it reloads by itself when config.json or projects.json changes. Edit only config.json and projects.json.
 
-- Claude Code in `-p` mode denies tool calls that need approval and are not allowed, so Bash and web tools are unavailable without further flags. At implementation time, verify the flag names and the permission-rule syntax for `Edit(...)` paths against the current Claude Code CLI reference, and update this section if they differ.
+- With `--tools Read,Edit` and `--permission-mode dontAsk`, Bash, web and every other tool are unavailable, and Edit works only on the two files. Flag names checked against Claude Code 2.1.239 (ROADMAP Phase 6).
 
 ### 9.4 Safety net
 
 - Before spawning, snapshot the bytes of both files.
-- After the process exits, re-read both. If either is invalid JSON, or `projects.json` fails 3.3, restore both snapshots and show: "Claude's edit was invalid and was undone: <reason>."
+- After the process exits, re-read both. This includes a turn ended by Stop or the timeout, which may have edited a file before it was killed. If either is invalid JSON, or `projects.json` fails 3.3, restore both snapshots and show: "Claude's edit was invalid and was undone: <reason>."
 - If they are valid and changed, show a Changes line: which file, which top-level keys changed, lines added and removed. **Undo** restores the snapshots only if both files still equal their post-turn bytes; otherwise it refuses with "Changed since; undo by hand or ask Claude".
 - Successful changes trigger the normal refresh (3.5).
 
@@ -347,6 +348,7 @@ Show `result` from the JSON output as Claude's reply. Show `total_cost_usd` in s
 
 ### 9.6 Limits
 
+- One conversation at a time, held in main: its `session_id` lasts until **New conversation** or until the app restarts (the old session stays in Claude Code's history). **Use /cc** applies to the first message of a conversation.
 - One run at a time; the input is locked while a turn runs. The rest of the app stays usable (3.4 handles conflicts).
 - Timeout `settings.claude.timeoutSec` (default 300). **Stop** and timeouts kill the process tree (`taskkill /pid <pid> /T /F` on Windows). The conversation can continue afterwards with `--resume`.
 - If the command can't be resolved, the panel shows "Claude Code CLI not found" with a link to Settings, and Send is disabled.
@@ -365,7 +367,7 @@ Stored in `settings.json`:
 | `heatmapAuthorEmails` | `[]` | Heatmap author filter (8.6) |
 | `windowBounds` | none | Remembered window size and position |
 
-The Settings view edits all of these except `windowBounds`.
+The Settings view (`#/settings`, from the sidebar's bottom entries) edits all of these except `windowBounds`. The data folder is chosen with the folder picker; changing it re-points the watcher and reloads everything. The Claude command has a **Check** button that shows the resolved path and `claude --version` (no API call). Author emails are one per line. Changes save on **Save**; an invalid value shows its error and nothing is saved.
 
 ## 11. `/cc` skill update
 
