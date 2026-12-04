@@ -82,3 +82,26 @@ test('cli data folder: env, then settings.json, then fallback', async (t) => {
   assert.equal(await resolveCliDataDir({ env, fallback: 'FALLBACK' }), 'D:/from-settings');
   assert.equal(await resolveCliDataDir({ env: { ...env, CC_DATA_DIR: 'E:/env' }, fallback: 'FALLBACK' }), 'E:/env');
 });
+
+test('checkSettingsPatch cleans good values and refuses bad ones with a message', async () => {
+  const { checkSettingsPatch } = await import('../lib/settings.js');
+  assert.deepEqual(checkSettingsPatch({
+    dataDir: 'C:\\Data\\cc\\', claude: { command: ' claude ', useCc: false, timeoutSec: 120 }, workloadWarn: 4,
+    heatmapAuthorEmails: [' me@x.com ', '', 'me@x.com', 'other@y.org'],
+  }), {
+    dataDir: 'C:/Data/cc', claude: { command: 'claude', useCc: false, timeoutSec: 120 }, workloadWarn: 4,
+    heatmapAuthorEmails: ['me@x.com', 'other@y.org'],
+  });
+  const bad = [
+    [{ dataDir: 'relative/path' }, /full path/],
+    [{ claude: { command: 'claude & calc' } }, /shell characters/],
+    [{ claude: { command: '' } }, /command name/],
+    [{ claude: { timeoutSec: 5 } }, /10 to 3600/],
+    [{ claude: { useCc: 'yes' } }, /on or off/],
+    [{ claude: { other: 1 } }, /can't be set/],
+    [{ workloadWarn: 0 }, /1 to 50/],
+    [{ heatmapAuthorEmails: ['not an email'] }, /email address/],
+    [{ windowBounds: {} }, /can't be set/],
+  ];
+  for (const [patch, re] of bad) assert.throws(() => checkSettingsPatch(patch), (err) => err.code === 'SETTINGS' && re.test(err.message), JSON.stringify(patch));
+});
