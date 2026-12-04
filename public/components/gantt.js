@@ -116,8 +116,9 @@ function draw(host, opts) {
     const label = `Deadline ${shortDate(d.date, opts.today)}`;
     if (!d.edge) {
       svg.append(s('line', { x1: d.x, x2: d.x, y1: plotTop, y2: height, class: 'g-deadline' }));
-      const nearRight = d.x > L.plotRight - 110;
-      svg.append(s('text', { x: nearRight ? d.x - 4 : d.x + 4, y: 27, class: 'g-deadline-label', 'text-anchor': nearRight ? 'end' : 'start' }, label));
+      // Label on the side away from today, so the two never overlap; flipped near the right edge.
+      const leftward = d.date < opts.today || d.x > L.plotRight - 110;
+      svg.append(s('text', { x: leftward ? d.x - 4 : d.x + 4, y: 27, class: 'g-deadline-label', 'text-anchor': leftward ? 'end' : 'start' }, label));
     } else {
       const tip = d.edge === 'left' ? L.plotLeft - 2 : L.plotRight + EDGE_PAD - 2;
       svg.append(arrow(tip, 23, d.edge, 'g-deadline-mark'));
