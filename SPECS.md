@@ -154,7 +154,7 @@ Left sidebar:
 
 - **Overview** (default, `#/overview`)
 - **Shipping** (`#/shipping`)
-- divider, then **projects** (non-archived, in `projects.json` order, `#/p/<id>`), each with a status dot: red if anything is overdue, amber if a milestone or the deadline falls within 7 days, neutral otherwise. Main computes the dot (in `lib/projects.js`) and sends it with the projects; the renderer does not repeat the rule
+- divider, then **projects** (non-archived, in `projects.json` order, `#/p/<id>`; `#/p/<id>/m/<milestoneId>` opens the project with that milestone's edit row open), each with a status dot: red if anything is overdue, amber if a milestone or the deadline falls within 7 days, neutral otherwise. Main computes the dot (in `lib/projects.js`) and sends it with the projects; the renderer does not repeat the rule
 - **+ New project**
 - at the bottom: **Ask Claude** (opens the panel, section 9), **Settings** (`#/settings`), and an **Archived** disclosure listing archived projects
 
@@ -281,21 +281,21 @@ Top to bottom: suggestions (6.9), next steps, timeline with workload strip, cale
 
 ### 8.2 Next steps
 
-One card per project, sorted: anything overdue first; then by the nearest upcoming date (earliest undone milestone `end`, or the deadline); then undated projects by most recent git activity.
+One card per project, sorted: overdue projects first (an undone milestone `end` or the deadline before today), longest overdue first; then by the nearest upcoming date (earliest undone milestone `end`, or the deadline), nearest first; then projects with no date but an unchecked roadmap item, by most recent commit in the folder. A project has nothing pending when it has no undone milestone, no deadline and no unchecked roadmap item. A past deadline counts as overdue, as in the sidebar dot (3.3); clearing the deadline or archiving the project quiets it.
 
 A card shows: the project name; the next milestone (earliest `end` among undone) with due text; the roadmap's next item (the first unchecked item in the first phase that is not done, with the phase title and checked/total); the deadline countdown. Clicking opens the project. Projects with nothing pending collapse into a "Nothing scheduled" line at the bottom.
 
 ### 8.3 Timeline
 
-Milestones from every project as bars on one time axis: undone milestones, plus done ones whose `end` falls within the last 14 days. One lane per project, with sub-lanes when bars overlap. Deadlines are markers; today is a line. Default range: today minus 2 weeks to today plus 12 weeks; presets 1M, 3M, 6M. Roadmap phases do not appear here: they have no planned dates.
+Milestones from every project as bars on one time axis: undone milestones, plus done ones whose `end` falls within the last 14 days. One lane per project, labelled with the project name, with sub-lanes when bars overlap; packing is by calendar days, and an end-only milestone (a diamond) takes its one day. Items use the project Gantt's state colours (6.2). A bar shows its title inside when it fits; otherwise, as for diamonds, the title is on hover. Deadlines are markers; today is a line. Clicking a milestone opens its project with its edit row open (4); clicking a deadline opens the project. Presets 1M, 3M, 6M span 30, 91 and 182 days, each starting 14 days before today; default 3M; the choice is remembered (renderer local storage). Roadmap phases do not appear here: they have no planned dates.
 
 ### 8.4 Workload strip
 
-Under the timeline, aligned with it, one cell per ISO week (Monday–Sunday). The cell's count is the number of undone milestones whose span intersects the week (a milestone with only `end` counts in its `end` week) plus deadlines falling in that week. Colour scale: 0, 1, 2, and from `workloadWarn` (settings, default 3) a warning colour. Hover lists the items counted.
+Under the timeline, aligned with it, one cell per ISO week (Monday–Sunday). The cell's count is the number of undone milestones whose span intersects the week (a milestone with only `end` counts in its `end` week) plus deadlines falling in that week. Weeks cut by the range edges are drawn partial but count the whole week. Colour scale: 0, 1, 2 (also used from 2 up to `workloadWarn` − 1), and from `workloadWarn` (settings, default 3) a warning colour. Hover lists the items counted.
 
 ### 8.5 Calendar
 
-A month grid, weeks starting Monday. Milestones with a span are drawn as bars across their days; single-date milestones and deadlines are chips. Previous, next and today buttons. Clicking an item opens its project. Project data only.
+A month grid, weeks starting Monday. Milestones with a span are drawn as bars across their days, split at week ends; single-date milestones and deadlines are chips. Labels read "Project · Milestone" ("Project · Deadline"). At most 3 rows of items per week; the rest go into a "+N more" chip on each day they cover, listing them on hover. Previous, next and today buttons. Clicking an item opens its project; a milestone opens with its edit row open (4). Project data only.
 
 ### 8.6 Commit heatmap
 
