@@ -55,10 +55,10 @@ Done when: a paper project with four milestones and a deadline reads correctly a
 Done when: Momenta's view shows Phases 0–6 as dated bars from real tick dates (from git, before the roadmap left it), Phases 7–9 as done and undated, and Phases 2 and 4 as active; projeto-veiculos shows Phases 0–8 dated from 2026-09-16 to 2026-09-20; and Majula's closed phases sit at their CLOSED dates.
 
 ### Phase 5: Overview
-- [ ] Next steps, with ordering tests (SPECS 8.2)
-- [ ] Timeline with lane packing, with tests (SPECS 8.3)
-- [ ] Workload strip, with counting tests (SPECS 8.4)
-- [ ] Month calendar (SPECS 8.5)
+- [x] Next steps, with ordering tests (SPECS 8.2) (overdue oldest first, nearest date, undated by latest commit, Nothing scheduled; checked in hidden mode with four projects)
+- [x] Timeline with lane packing, with tests (SPECS 8.3) (1M, 3M and 6M screenshotted in both themes; milestones open with their edit row, deadlines and lane names open the project)
+- [x] Workload strip, with counting tests (SPECS 8.4) (a week with 5 items across three projects shows the warning colour; ticking one on disk drops it to 4 live)
+- [x] Month calendar (SPECS 8.5) (December and January screenshotted; chips, bars split at week ends, +2 more opens its list; every item opens its project)
 
 Done when: with milestones in at least three projects, a week holding three or more of them shows the warning colour, and clicking any item on the timeline or calendar opens its project.
 

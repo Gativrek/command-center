@@ -116,7 +116,14 @@ You can edit `projects.json` by hand, or let `/cc` do it, while the app is open:
 
 ## Overview and shortcuts
 
-The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the v1 page). Overview shows a commit heatmap for the last 53 weeks across every git repo the app sees, with an **All / Public** toggle; Public counts only repos that Proof of work counts as published. Commits are filtered to your author email: `heatmapAuthorEmails` in settings, otherwise `git config --global user.email`. Heatmap results are cached in `%APPDATA%/Command Center/cache/`, which is safe to delete.
+The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the v1 page). Overview, top to bottom:
+
+- **Next steps**: a card per project with its next milestone, its roadmap's next unchecked item and its deadline. Overdue projects come first, then the nearest date, then projects with only roadmap work left, by latest commit. Projects with nothing pending are listed under "Nothing scheduled".
+- **Timeline**: milestones from every project on one axis, a lane per project, with deadlines as flags. **1M / 3M / 6M** start two weeks back. Under it, the **workload** strip counts each week's undone milestones and deadlines, and turns red from `workloadWarn` (settings, default 3); hover a week to see what's in it.
+- **Calendar**: a month of milestones and deadlines, with ‹ Today › to move. Busy weeks fold extra items into "+N more".
+- **Activity**: a commit heatmap for the last 53 weeks across every git repo the app sees, with an **All / Public** toggle; Public counts only repos that Proof of work counts as published. Commits are filtered to your author email: `heatmapAuthorEmails` in settings, otherwise `git config --global user.email`. Heatmap results are cached in `%APPDATA%/Command Center/cache/`, which is safe to delete.
+
+Clicking a milestone anywhere in Overview opens its project with that milestone ready to edit; anything else opens the project. Archived projects stay out of Overview.
 
 ## Network
 
@@ -140,6 +147,7 @@ lib/dates.js         calendar-date helpers
 lib/projects.js      projects.json rules: validation, ids, changes, suggestions
 lib/docs.js          project docs and the guard on reading them
 lib/roadmap.js       roadmap phases and tick dates from git
+lib/overview.js      next steps, timeline lanes, workload weeks, calendar
 config.json          everything git can't know
 public/              the page: app.js (shell), views/, components/
                      (components/gantt-model.js is the chart's tested layout math)
