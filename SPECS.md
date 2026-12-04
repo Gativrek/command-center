@@ -320,7 +320,7 @@ A drawer on the right (Ctrl+K). Shows the conversation (Gabriel's messages, and 
 
 ### 9.3 Running a turn
 
-- Command: `settings.claude.command` (default `claude`). On Windows, resolve it with `where` and take the first result ending in `.exe` or `.cmd` (`where` also lists extensionless shell scripts, which Windows cannot run). A `.exe` is spawned with `shell: false`. An npm `.cmd` shim (as Claude Code installs, `node_modules\@anthropic-ai\claude-codein\claude.exe` beside it) is resolved to that `claude.exe`, also spawned with `shell: false`. Only an unrecognised `.cmd` is spawned with `shell: true`, where every argument is an app-controlled string with paths quoted. In every case the user's text never appears in the arguments.
+- Command: `settings.claude.command` (default `claude`). On Windows, resolve it with `where` and take the first result ending in `.exe` or `.cmd` (`where` also lists extensionless shell scripts, which Windows cannot run). A `.exe` is spawned with `shell: false`. An npm `.cmd` shim (as Claude Code installs, `node_modules/@anthropic-ai/claude-code/bin/claude.exe` beside it) is resolved to that `claude.exe`, also spawned with `shell: false`. Only an unrecognised `.cmd` is spawned with `shell: true`, where every argument is an app-controlled string with paths quoted. In every case the user's text never appears in the arguments.
 - Working directory: `dataDir`.
 - Arguments:
   - `-p --output-format json`
