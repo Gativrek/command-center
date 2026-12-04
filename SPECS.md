@@ -413,4 +413,4 @@ Gabriel may override any of these; the agent must not change them without asking
 - A sidebar rather than a tab strip (it scales to many projects).
 - Heatmap counts HEAD only, not all branches.
 - `workloadWarn` is 3.
-- `config.json` and `projects.json` stay in the repository folder and are tracked by git, which gives them a history.
+- `config.json` and `projects.json` stay in the repository folder but are not tracked by git (`.gitignore`): they are personal and change constantly. `config.example.json` shows the shape. Changed by Gabriel on 2026-12-04; the one committed version of `config.json` was also removed from the history before the repository had a remote.

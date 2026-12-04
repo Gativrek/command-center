@@ -24,6 +24,7 @@ The installer is unsigned, so Windows SmartScreen asks for confirmation the firs
 ### Where the data lives
 
 - `config.json` and `projects.json` live in the **data folder**, by default `C:/Data/Claude/command-center` (this repository), where the `/cc` skill edits it. On first launch the app uses that folder if it has a `config.json`, and otherwise asks you to pick one.
+- Both files are personal, so git ignores them. To start from scratch, copy `config.example.json` to `config.json` in your data folder and replace its entries; `projects.json` is created by the app on the first save.
 - App preferences (the data folder, the Claude command, window size and the rest of **Settings**) live in `%APPDATA%/Command Center/settings.json`. Caches live in `%APPDATA%/Command Center/cache/` and are safe to delete.
 - `npm run state` finds the data folder from `CC_DATA_DIR`, then `settings.json`, then the repository folder.
 
@@ -164,7 +165,7 @@ lib/docs.js          project docs and the guard on reading them
 lib/roadmap.js       roadmap phases and tick dates from git
 lib/overview.js      next steps, timeline lanes, workload weeks, calendar
 lib/claude.js        Ask Claude: finding the CLI, running a turn, the safety net
-config.json          everything git can't know
+config.example.json  the shape of config.json (yours stays untracked)
 public/              the page: app.js (shell), views/, components/
                      (components/gantt-model.js is the chart's tested layout math)
 assets/              app and installer icons

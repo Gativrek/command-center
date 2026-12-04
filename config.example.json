@@ -1,0 +1,72 @@
+{
+  "_comment": "An example. Copy it to config.json in your data folder (Settings in the app) and replace every entry. config.json and projects.json are personal and not tracked by git.",
+  "roots": [
+    {
+      "path": "C:/Code",
+      "label": "Code",
+      "mode": "track",
+      "_comment": "track = full rules. Anything here not declared below asks you for a decision."
+    },
+    {
+      "path": "C:/Documents/Writing",
+      "label": "Writing",
+      "mode": "watch",
+      "_comment": "watch = reported, never judged. Nothing here stalls or nags."
+    }
+  ],
+  "github": {
+    "enabled": false,
+    "user": "your-github-user",
+    "_comment": "Offline by default. Set enabled=true to fetch public repo and star counts from the GitHub API (no auth, public data only)."
+  },
+  "repos": [
+    {
+      "root": "C:/Code",
+      "dir": "weather-app",
+      "name": "Weather App",
+      "visibility": "public",
+      "url": null,
+      "shipAction": "gh repo create your-github-user/weather-app --public --source=. --push",
+      "note": "Finished; needs a README before it goes up."
+    },
+    {
+      "root": "C:/Code",
+      "dir": "budget-tool",
+      "name": "Budget tool",
+      "visibility": "private",
+      "note": "Personal finances; never public."
+    },
+    {
+      "root": "C:/Code",
+      "dir": "scratch",
+      "name": "scratch",
+      "visibility": "quiet",
+      "decidedAt": "2026-01-15"
+    }
+  ],
+  "stalls": [
+    {
+      "title": "Mobile app → store listing",
+      "action": "Upload the signed build and submit for review",
+      "blocker": "Needs screenshots",
+      "since": "2026-01-10",
+      "note": "Not a repo problem: the code is done."
+    }
+  ],
+  "proof": {
+    "writingPublished": 1,
+    "writingAccepted": ["Example paper — Example Conference (accepted, 2026-02-01)"],
+    "writingInProgress": ["Second paper — Example Journal (submitted)"],
+    "hiddenByNda": []
+  },
+  "ladder": [
+    { "rung": "Finish the degree", "state": "done", "detail": "What this step was." },
+    { "rung": "Publish the thesis work", "state": "current", "detail": "What it takes." },
+    { "rung": "First job in the field", "state": "next", "detail": "What it needs from the panels above." },
+    { "rung": "Long-term goal", "state": "future", "detail": "Why the rest matters." }
+  ],
+  "research": [
+    { "title": "Thesis topic", "state": "active", "detail": "Where it stands." },
+    { "title": "Earlier paper", "state": "published", "detail": "Venue and year." }
+  ]
+}
