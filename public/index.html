@@ -23,6 +23,8 @@
     <div id="side-projects" class="side-projects"></div>
     <button id="new-project" type="button" class="side-new">+ New project</button>
     <div class="side-spacer"></div>
+    <button id="side-ask" type="button" class="side-link side-ask" aria-controls="chat" aria-expanded="false">Ask Claude <kbd>Ctrl K</kbd></button>
+    <a class="side-link" href="#/settings" data-route="settings">Settings</a>
     <details id="side-archived" class="side-archived" hidden>
       <summary>Archived</summary>
       <div id="side-archived-list"></div>
@@ -191,6 +193,61 @@
         </section>
       </section>
 
+      <section id="view-settings" class="view" data-view="settings" hidden>
+        <form id="settings-form" class="panel settings" autocomplete="off" novalidate>
+          <p class="sub">Saved on this computer in settings.json. Nothing changes until you click Save.</p>
+
+          <fieldset class="settings-group">
+            <legend class="field-label">Data folder</legend>
+            <div class="folder-input">
+              <span id="set-datadir" class="folder-path"></span>
+              <button id="set-datadir-pick" type="button" class="ghost">Choose…</button>
+            </div>
+            <p class="field-hint">The folder that holds config.json and projects.json. Changing it reloads everything.</p>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend class="field-label">Ask Claude</legend>
+            <label class="field">
+              <span class="field-label">Claude command</span>
+              <span class="settings-row">
+                <input id="set-command" class="input settings-command" type="text" spellcheck="false" aria-describedby="set-command-hint">
+                <button id="set-check" type="button" class="ghost">Check</button>
+              </span>
+              <span id="set-command-hint" class="field-hint">A command name like claude, or the full path to claude.exe. Check runs claude --version, which costs nothing.</span>
+            </label>
+            <p id="set-check-result" class="settings-check" role="status" hidden></p>
+            <label class="settings-check-row"><input id="set-usecc" type="checkbox"> Start new conversations with /cc</label>
+            <label class="field">
+              <span class="field-label">Turn timeout (seconds)</span>
+              <input id="set-timeout" class="input settings-num" type="number" min="10" max="3600" step="1">
+              <span class="field-hint">A turn still running after this long is stopped. 10 to 3600.</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend class="field-label">Overview</legend>
+            <label class="field">
+              <span class="field-label">Busy week warning</span>
+              <input id="set-warn" class="input settings-num" type="number" min="1" max="50" step="1">
+              <span class="field-hint">A week with at least this many open milestones and deadlines is marked busy. 1 to 50.</span>
+            </label>
+            <label class="field">
+              <span class="field-label">Your commit emails</span>
+              <textarea id="set-emails" class="input settings-emails" rows="3" spellcheck="false"></textarea>
+              <span class="field-hint">One per line. The activity heatmap counts only commits by these addresses. Empty uses your git user.email.</span>
+            </label>
+          </fieldset>
+
+          <p id="settings-error" class="modal-error" role="alert" hidden></p>
+          <div class="settings-actions">
+            <button type="submit" class="btn btn-primary" id="settings-save">Save</button>
+            <button type="button" class="ghost" id="settings-revert">Revert</button>
+            <span id="settings-state" class="muted settings-state" role="status"></span>
+          </div>
+        </form>
+      </section>
+
       <section id="view-shipping" class="view" data-view="shipping" hidden>
 
     <section class="panel panel-hero">
@@ -263,6 +320,29 @@
     </main>
 
   </div>
+
+  <aside id="chat" class="chat" aria-label="Ask Claude" hidden>
+    <header class="chat-head">
+      <h2>Ask Claude</h2>
+      <div class="chat-head-actions">
+        <button id="chat-new" type="button" class="ghost">New conversation</button>
+        <button id="chat-close" type="button" class="ghost" aria-label="Close Ask Claude">Close</button>
+      </div>
+    </header>
+    <p id="chat-missing" class="chat-missing" hidden>Claude Code CLI not found. <button id="chat-settings" type="button" class="link-btn">Open Settings</button> to set the command.</p>
+    <div id="chat-log" class="chat-log" aria-live="polite">
+    </div>
+    <form id="chat-form" class="chat-form">
+      <textarea id="chat-input" class="input chat-input" rows="3" placeholder="Ask about your projects" aria-label="Message" spellcheck="true"></textarea>
+      <div class="chat-actions">
+        <label class="chat-cc"><input id="chat-cc" type="checkbox"> Use /cc</label>
+        <span id="chat-status" class="chat-status"></span>
+        <span class="chat-keys">Enter sends · Shift+Enter new line</span>
+        <button id="chat-stop" type="button" class="btn btn-danger" hidden>Stop</button>
+        <button id="chat-send" type="submit" class="btn btn-primary">Send</button>
+      </div>
+    </form>
+  </aside>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

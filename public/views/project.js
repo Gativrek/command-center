@@ -4,6 +4,7 @@
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/dompurify.js';
 import { $, el, plural } from '../dom.js';
+import { markdownToNode } from '../markdown.js';
 import { dueText, longDate } from '../dates.js';
 import { P, change, findProject, editingDisabled, CONFLICT_MESSAGE } from '../projects.js';
 import { openEditProject } from './project-forms.js';
@@ -449,26 +450,6 @@ function initNotes() {
 /* ── Docs ─────────────────────────────────────────────────────────────────── */
 
 let docShown = null;   // relPath of the doc on screen
-
-function markdownToNode(text) {
-  const html = marked.parse(text, { gfm: true, async: false });
-  const frag = DOMPurify.sanitize(html, {
-    RETURN_DOM_FRAGMENT: true,
-    FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
-    FORBID_ATTR: ['style'],
-  });
-  // Task-list checkboxes stay, read-only (docs are never edited here); other inputs go.
-  for (const input of frag.querySelectorAll('input')) {
-    if (input.type === 'checkbox') input.disabled = true;
-    else input.remove();
-  }
-  // CSP allows only the app's own images (SPECS 6.4): show alt text instead.
-  for (const img of frag.querySelectorAll('img')) {
-    const alt = (img.getAttribute('alt') || '').trim();
-    img.replaceWith(document.createTextNode(`[image${alt ? `: ${alt}` : ''}]`));
-  }
-  return frag;
-}
 
 /** Resolve a link in the doc at `fromRel` against the folder; null if not a local .md. */
 function localMdTarget(href, fromRel) {

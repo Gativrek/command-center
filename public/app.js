@@ -7,6 +7,8 @@ import { initOverview, renderOverview, renderSuggestions } from './views/overvie
 import { initProjectView, showProject, leaveProject } from './views/project.js';
 import { initPlan, refreshPlan } from './views/plan.js';
 import { openNewProject } from './views/project-forms.js';
+import { initSettings, loadSettingsView } from './views/settings.js';
+import { initChat, toggleChat } from './components/chat.js';
 import {
   P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled,
 } from './projects.js';
@@ -33,7 +35,8 @@ $('#theme').addEventListener('click', () => {
 
 /* ── Routes ───────────────────────────────────────────────────────────────── */
 
-const ROUTES = { overview: 'Overview', shipping: 'Shipping' };
+const ROUTES = { overview: 'Overview', shipping: 'Shipping', settings: 'Settings' };
+let lastView = null;
 let inSetup = false;
 let hasData = false;
 
@@ -60,6 +63,9 @@ function route({ fresh = false } = {}) {
   $('#view-title').textContent = title;
   document.title = `${title} · Command Center`;
   if (r.view !== 'project') leaveProject();
+  // Settings re-reads settings.json each time it opens, not on every repaint.
+  if (r.view === 'settings' && lastView !== 'settings' && !inSetup) loadSettingsView();
+  lastView = inSetup ? null : r.view;
   if (r.view === 'project' && !inSetup) {
     showProject(r.id, { fresh, milestone: r.milestone });
     // The milestone part is a one-time instruction: drop it so a later repaint doesn't reopen the row.
@@ -187,6 +193,9 @@ document.addEventListener('keydown', (e) => {
   } else if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && (e.key === '1' || e.key === '2')) {
     e.preventDefault();
     location.hash = e.key === '1' ? '#/overview' : '#/shipping';
+  } else if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    toggleChat();
   }
 });
 
@@ -235,6 +244,8 @@ function showSetup(status) {
 initOverview();
 initPlan();
 initProjectView();
+initSettings();
+initChat();
 const status = await cc.setup.status();
 if (status.needsSetup) {
   showSetup(status);
