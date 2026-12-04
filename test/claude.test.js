@@ -40,13 +40,14 @@ test('resolve: a full path is used as given', async () => {
 
 /* ── Arguments and stdin ──────────────────────────────────────────────────── */
 
-test('arguments: locked tools, dontAsk, allowed edits, the in-app prompt, --resume later', () => {
+test('arguments: locked tools, dontAsk, allowed edits, the in-app prompt, session id then --resume', () => {
   const first = buildArgs();
   assert.deepEqual(first.slice(0, 9), ['-p', '--output-format', 'json', '--tools', 'Read,Edit', '--permission-mode', 'dontAsk', '--allowedTools', ALLOWED_TOOLS]);
   assert.equal(ALLOWED_TOOLS, 'Read,Edit(./config.json),Edit(./projects.json)');
   assert.deepEqual(first.slice(9), ['--append-system-prompt', IN_APP_PROMPT]);
-  assert.deepEqual(buildArgs({ resume: 'abc-123' }).slice(-2), ['--resume', 'abc-123']);
-  assert.throws(() => buildArgs({ resume: 'x; rm -rf' }), /session/);
+  assert.deepEqual(buildArgs({ session: 'abc-123' }).slice(-2), ['--session-id', 'abc-123']);
+  assert.deepEqual(buildArgs({ session: 'abc-123', resume: true }).slice(-2), ['--resume', 'abc-123']);
+  assert.throws(() => buildArgs({ session: 'x; rm -rf' }), /session/);
 });
 
 test('stdin: /cc and the state on the first turn, text only afterwards', () => {
@@ -57,7 +58,7 @@ test('stdin: /cc and the state on the first turn, text only afterwards', () => {
 
 test('the shell fallback quotes app strings and refuses anything cmd would interpret', () => {
   assert.equal(quoteForCmd('Edit(./config.json)'), '"Edit(./config.json)"');
-  for (const a of buildArgs({ resume: 'abc' })) assert.doesNotThrow(() => quoteForCmd(a), a);
+  for (const a of buildArgs({ session: 'abc', resume: true })) assert.doesNotThrow(() => quoteForCmd(a), a);
   assert.throws(() => quoteForCmd('100%'), /shell fallback/);
   assert.throws(() => quoteForCmd('a"b'), /shell fallback/);
 });
@@ -65,21 +66,22 @@ test('the shell fallback quotes app strings and refuses anything cmd would inter
 /* ── Turns against the fake CLI ─────────────────────────────────────────── */
 
 const turn = (dir, text, extra = {}) => runTurn({
-  resolved: NODE, cwd: dir, args: buildArgs(extra), stdin: buildStdin({ text, first: !extra.resume, useCc: true, state: { ok: true } }), timeoutMs: extra.timeoutMs ?? 20000,
+  resolved: NODE, cwd: dir, args: buildArgs({ session: extra.session ?? 's-1', resume: !!extra.resume }), stdin: buildStdin({ text, first: !extra.resume, useCc: true, state: { ok: true } }), timeoutMs: extra.timeoutMs ?? 20000,
 });
 
 test('a turn: user text on stdin only, reply and session parsed, --resume next turn', async (t) => {
   const dir = await tempDir(t);
   const nasty = 'hello" & del /q * %PATH% | rm -rf /';
   const r1 = parseResult(await turn(dir, nasty).done);
-  assert.deepEqual([r1.ok, r1.sessionId, r1.cost], [true, 'fake-session-1', 0.0123]);
+  assert.deepEqual([r1.ok, r1.sessionId, r1.cost], [true, 's-1', 0.0123]);
+  assert.deepEqual(log(dir)[0].argv.slice(-2), ['--session-id', 's-1']);
   assert.match(r1.text, /You said: \/cc hello/);
   const [call] = log(dir);
   assert.ok(!call.argv.some((a) => a.includes('hello')), 'user text never in argv');
   assert.match(call.stdin, /<state>\{"ok":true\}<\/state>$/);
-  const r2 = parseResult(await turn(dir, 'second', { resume: r1.sessionId }).done);
+  const r2 = parseResult(await turn(dir, 'second', { session: 's-1', resume: true }).done);
   assert.equal(r2.ok, true);
-  assert.deepEqual(log(dir)[1].argv.slice(-2), ['--resume', 'fake-session-1']);
+  assert.deepEqual(log(dir)[1].argv.slice(-2), ['--resume', 's-1']);
   assert.equal(log(dir)[1].stdin, 'second');
 });
 

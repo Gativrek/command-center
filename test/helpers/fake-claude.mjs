@@ -18,8 +18,8 @@ process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => { stdin += d; });
 process.stdin.on('end', () => {
   appendFileSync('fake-claude.log.json', `${JSON.stringify({ argv: process.argv.slice(2), stdin })}\n`);
-  const resumeAt = process.argv.indexOf('--resume');
-  const session = resumeAt > 0 ? process.argv[resumeAt + 1] : 'fake-session-1';
+  const at = Math.max(process.argv.indexOf('--resume'), process.argv.indexOf('--session-id'));
+  const session = at > 0 ? process.argv[at + 1] : 'fake-session-1';
   const reply = (result, extra = {}) => {
     process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result, session_id: session, total_cost_usd: 0.0123, ...extra }));
   };
