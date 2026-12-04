@@ -629,8 +629,8 @@ handle('cc:settings.checkClaude', async (args) => {
   const version = await new Promise((done) => {
     const cb = (err, out) => done(err ? null : String(out).trim().split(/\r?\n/)[0]);
     const child = resolved.shell
-      ? execFile(quoteForCmd(resolved.path), ['"--version"'], { shell: true, windowsHide: true, timeout: 15000 }, cb)
-      : execFile(resolved.path, ['--version'], { windowsHide: true, timeout: 15000 }, cb);
+      ? execFile(quoteForCmd(resolved.path), ['"--version"'], { shell: true, cwd: tmpdir(), windowsHide: true, timeout: 15000 }, cb)
+      : execFile(resolved.path, ['--version'], { cwd: tmpdir(), windowsHide: true, timeout: 15000 }, cb);
     child.stdin?.end();   // nothing to read: a command that waits on stdin answers at once
   });
   return { found: true, path: resolved.path, via: resolved.via, version };
