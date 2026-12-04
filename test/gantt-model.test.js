@@ -81,3 +81,34 @@ test('week lines fall on Mondays and months label the 1st', () => {
   assert.deepEqual(L.months.map((x) => x.label), ['Nov', 'Dec', 'Jan 2027', 'Feb']);
   near(L.months[1].x, 200 + 28 * L.pxPerDay);   // Dec 1
 });
+
+/* ── Roadmap phases ─────────────────────────────────────────────────────── */
+
+import { phaseShape } from '../public/components/gantt-model.js';
+
+const ph = (title, status, extra = {}) => ({ title, status, group: null, closedAt: null, start: null, end: null, items: [], ...extra });
+
+test('phase shapes: done bar, closed diamond, active open bar, pending label, tags', () => {
+  assert.deepEqual(phaseShape(ph('A', 'done', { start: '2026-11-01', end: '2026-11-05' }), TODAY, 'git'),
+    { kind: 'bar', start: '2026-11-01', end: '2026-11-05', state: 'done', tag: null });
+  assert.equal(phaseShape(ph('B', 'done', { closedAt: '2026-09-21', end: '2026-09-21' }), TODAY, 'git').kind, 'diamond');
+  assert.deepEqual(phaseShape(ph('C', 'done', { closedAt: '2026-09-21', start: '2026-09-10', end: '2026-09-21' }), TODAY, 'git').kind, 'bar', 'closed with ticks spans them');
+  assert.deepEqual(phaseShape(ph('D', 'active', { start: '2026-11-17' }), TODAY, 'git'),
+    { kind: 'bar', start: '2026-11-17', end: TODAY, openRight: true, state: 'active', tag: null });
+  assert.deepEqual(phaseShape(ph('E', 'pending'), TODAY, 'git'), { kind: 'label', state: 'pending', tag: null });
+  assert.equal(phaseShape(ph('F', 'done', { undated: true }), TODAY, 'git').tag, 'undated');
+  assert.equal(phaseShape(ph('G', 'active'), TODAY, null).tag, 'no history');
+  assert.equal(phaseShape(ph('H', 'done', { closedAt: '2026-09-21', end: '2026-09-21' }), TODAY, null).kind, 'diamond', 'closed dates need no git');
+});
+
+test('phases come first in file order, then milestones; All includes phase dates', () => {
+  const phases = [ph('Phase 0', 'done', { start: '2026-09-16', end: '2026-09-16' }), ph('Phase 1', 'pending')];
+  const L = layout({ today: TODAY, preset: 'All', width: 1200, phases, history: 'git', milestones: [m('ms', '2026-12-10')] });
+  assert.deepEqual(L.rows.map((r) => r.title), ['Phase 0', 'Phase 1', 'ms']);
+  assert.equal(L.phaseCount, 2);
+  assert.equal(L.range.start, '2026-09-09');
+  assert.equal(L.rows[1].kind, 'label');
+  assert.ok(L.rows[2].y > L.rows[1].y);
+  const three = layout({ today: TODAY, preset: '3M', width: 1200, phases, history: 'git' });
+  assert.equal(three.rows[0].outside, 'left', 'an old phase keeps its row with an edge arrow');
+});

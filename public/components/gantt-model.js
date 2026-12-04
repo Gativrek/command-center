@@ -1,5 +1,5 @@
-// Gantt layout (SPECS 6.2): ranges, date → x, row order, states and edge
-// markers. Pure: no DOM, so node --test checks it like lib/. gantt.js draws
+// Gantt layout (SPECS 6.2): ranges, date → x, row order, states, phase
+// shapes and edge markers. Pure: no DOM, so node --test checks it like lib/. gantt.js draws
 // what this returns.
 //
 // Days are whole calendar days. A day occupies [x(day), x(day) + pxPerDay):
@@ -28,18 +28,18 @@ const weekday = (iso) => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;   /
  * Presets put today one third of the way in; All spans every date shown
  * (milestones, deadline, today) with 7 days of margin each side.
  */
-export function computeRange(preset, today, { milestones = [], deadline = null } = {}) {
+export function computeRange(preset, today, { milestones = [], deadline = null, phases = [] } = {}) {
   if (PRESETS[preset]) {
     const days = PRESETS[preset];
     return { start: addDays(today, -Math.round(days / 3)), days };
   }
   const dates = [today];
   if (deadline) dates.push(deadline);
-  for (const m of milestones) {
+  for (const m of [...milestones, ...phases]) {
     if (m.start) dates.push(m.start);
     if (m.end) dates.push(m.end);
   }
-  dates.sort();
+  dates.sort();   // phases contribute their tick and closed dates
   const start = addDays(dates[0], -ALL_MARGIN);
   const last = addDays(dates.at(-1), ALL_MARGIN);
   return { start, days: daysBetween(start, last) + 1 };
@@ -60,11 +60,27 @@ export function sortMilestones(list) {
 }
 
 /**
- * Everything gantt.js needs to draw.
- * { milestones, deadline, today, preset, width, labelWidth, rowHeight, top }
+ * How a roadmap phase is drawn (SPECS 6.2). `history` is 'git' or null.
+ * { kind: 'bar' | 'diamond' | 'label', start, end, openRight, state, tag }
  */
-export function layout({ milestones = [], deadline = null, today, preset = DEFAULT_PRESET, width, labelWidth = 200, rowHeight = 30, top = 28 }) {
-  const range = computeRange(preset, today, { milestones, deadline });
+export function phaseShape(phase, today, history) {
+  const state = phase.status;   // done, active, pending
+  if (phase.closedAt && !phase.start) return { kind: 'diamond', start: null, end: phase.closedAt, state, tag: null };
+  if (state === 'done' && phase.start && phase.end) return { kind: 'bar', start: phase.start, end: phase.end, state, tag: null };
+  if (state === 'active' && phase.start) return { kind: 'bar', start: phase.start, end: today < phase.start ? phase.start : today, openRight: true, state, tag: null };
+  if (state === 'pending') return { kind: 'label', state, tag: null };
+  return { kind: 'label', state, tag: history ? 'undated' : 'no history' };
+}
+
+/**
+ * Everything gantt.js needs to draw. Phases (in file order) come first, then
+ * milestones by end.
+ * { milestones, phases, history, deadline, today, preset, width, labelWidth, rowHeight, top }
+ */
+export function layout({ milestones = [], phases = [], history = null, deadline = null, today, preset = DEFAULT_PRESET, width, labelWidth = 200, rowHeight = 30, top = 28 }) {
+  const shapes = phases.map((p) => ({ phase: p, ...phaseShape(p, today, history) }));
+  const dated = shapes.filter((x) => x.kind !== 'label').map((x) => ({ start: x.start, end: x.end }));
+  const range = computeRange(preset, today, { milestones, deadline, phases: dated });
   const plotLeft = labelWidth;
   const plotRight = Math.max(plotLeft + 1, width);
   const pxPerDay = (plotRight - plotLeft) / range.days;
@@ -73,13 +89,11 @@ export function layout({ milestones = [], deadline = null, today, preset = DEFAU
   const inside = (px) => px >= plotLeft && px <= plotRight;
   const end = addDays(range.start, range.days);   // first day after the window
 
-  const rows = sortMilestones(milestones).map((m, i) => {
-    const y = top + i * rowHeight;
-    const state = milestoneState(m, today);
-    const row = { id: m.id, title: m.title, start: m.start || null, end: m.end, state, y, outside: null };
-    if (m.start) {
-      let x1 = x(m.start);
-      let x2 = x(m.end) + pxPerDay;
+  // Place a row's mark: a bar over whole days, a diamond mid-day, or edge info.
+  const place = (row, start, end) => {
+    if (start) {
+      let x1 = x(start);
+      let x2 = x(end) + pxPerDay;
       if (x2 <= plotLeft) return { ...row, kind: 'bar', outside: 'left' };
       if (x1 >= plotRight) return { ...row, kind: 'bar', outside: 'right' };
       const clipLeft = x1 < plotLeft;
@@ -88,10 +102,25 @@ export function layout({ milestones = [], deadline = null, today, preset = DEFAU
       x2 = Math.min(x2, plotRight);
       return { ...row, kind: 'bar', x1, x2, clipLeft, clipRight };
     }
-    const cx = mid(m.end);
+    const cx = mid(end);
     if (!inside(cx)) return { ...row, kind: 'diamond', outside: cx < plotLeft ? 'left' : 'right' };
     return { ...row, kind: 'diamond', cx };
+  };
+
+  const phaseRows = shapes.map((sh, i) => {
+    const p = sh.phase;
+    const row = {
+      id: `phase:${i}`, phase: true, title: p.title, group: p.group ?? null, start: sh.start ?? null, end: sh.end ?? null,
+      state: sh.state, tag: sh.tag, openRight: !!sh.openRight, y: top + i * rowHeight, outside: null,
+      checked: p.items.filter((it) => it.checked).length, total: p.items.length, closedAt: p.closedAt ?? null,
+    };
+    return sh.kind === 'label' ? { ...row, kind: 'label' } : place(row, sh.start, sh.end);
   });
+  const msRows = sortMilestones(milestones).map((m, i) => {
+    const row = { id: m.id, phase: false, title: m.title, start: m.start || null, end: m.end, state: milestoneState(m, today), y: top + (phaseRows.length + i) * rowHeight, outside: null };
+    return place(row, m.start, m.end);
+  });
+  const rows = [...phaseRows, ...msRows];
 
   const todayX = mid(today);
   let deadlineMark = null;
@@ -122,6 +151,7 @@ export function layout({ milestones = [], deadline = null, today, preset = DEFAU
     pxPerDay,
     height: top + Math.max(rows.length, 1) * rowHeight + 8,
     rows,
+    phaseCount: phaseRows.length,
     today: { x: todayX, visible: inside(todayX) },
     deadline: deadlineMark,
     weeks,
