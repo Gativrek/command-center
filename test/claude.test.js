@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir } from './helpers/repo.js';
 import {
-  resolveCommand, buildArgs, buildStdin, runTurn, parseResult, quoteForCmd, IN_APP_PROMPT, ALLOWED_TOOLS,
+  resolveCommand, buildArgs, buildStdin, runTurn, parseResult, quoteForCmd, IN_APP_PROMPT, ALLOWED_TOOLS, inAppPrompt,
 } from '../lib/claude.js';
 
 const FAKE = fileURLToPath(new URL('./helpers/fake-claude.mjs', import.meta.url));
@@ -48,6 +48,8 @@ test('arguments: locked tools, dontAsk, allowed edits, the in-app prompt, sessio
   assert.deepEqual(buildArgs({ session: 'abc-123' }).slice(-2), ['--session-id', 'abc-123']);
   assert.deepEqual(buildArgs({ session: 'abc-123', resume: true }).slice(-2), ['--resume', 'abc-123']);
   assert.throws(() => buildArgs({ session: 'x; rm -rf' }), /session/);
+  assert.ok(inAppPrompt('C:\\Data\\cc\\').endsWith(' They are C:/Data/cc/config.json and C:/Data/cc/projects.json.'));
+  assert.ok(inAppPrompt('C:/Data/cc').startsWith(IN_APP_PROMPT));
 });
 
 test('stdin: /cc and the state on the first turn, text only afterwards', () => {

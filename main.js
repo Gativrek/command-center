@@ -30,7 +30,7 @@ import {
   APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig, checkSettingsPatch, SettingsError,
 } from './lib/settings.js';
 import {
-  resolveCommand, buildArgs, buildStdin, runTurn, parseResult, snapshot, checkTurn, undoTurn, quoteForCmd, ClaudeError,
+  resolveCommand, buildArgs, inAppPrompt, buildStdin, runTurn, parseResult, snapshot, checkTurn, undoTurn, quoteForCmd, ClaudeError,
 } from './lib/claude.js';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -554,7 +554,7 @@ handle('cc:claude.send', async (args) => {
   const snap = await snapshot(dataDir);
   const run = runTurn({
     resolved, cwd: dataDir,
-    args: buildArgs({ session: convo.session, resume: !first }),
+    args: buildArgs({ session: convo.session, resume: !first, prompt: inAppPrompt(dataDir) }),
     stdin: buildStdin({ text, first, useCc: typeof args.useCc === 'boolean' ? args.useCc : c.useCc, state }),
     timeoutMs: c.timeoutSec * 1000,
   });
