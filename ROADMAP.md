@@ -52,7 +52,7 @@ Done when: a paper project with four milestones and a deadline reads correctly a
 - [ ] History cache (SPECS 3.6)
 - [ ] Phases in the Gantt and the roadmap progress list (SPECS 6.2, 6.5)
 
-Done when: Momenta's view shows its finished phases as dated bars from real tick dates and Phase 7 as pending, and Majula's closed phases sit at their CLOSED dates.
+Done when: Momenta's view shows Phases 0–6 as dated bars from real tick dates (from git, before the roadmap left it), Phases 7–9 as done and undated, and Phases 2 and 4 as active; projeto-veiculos shows Phases 0–8 dated from 2026-09-16 to 2026-09-20; and Majula's closed phases sit at their CLOSED dates.
 
 ### Phase 5: Overview
 - [ ] Next steps, with ordering tests (SPECS 8.2)

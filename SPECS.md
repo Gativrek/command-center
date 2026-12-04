@@ -146,7 +146,7 @@ Every change to `projects.json` the renderer asks for carries the `version` it l
 
 ### 3.6 Cache
 
-`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha::roadmap blob sha` (7.2). Heatmap results in `userData/cache/heatmap.json`, per repo, keyed by HEAD sha; they hold counts per day and author email, so changing the author filter needs no git call (8.6). The cache can be deleted at any time without losing anything.
+`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha` (7.2). It holds the tick events read from git; matching them to the current file's items runs on every read, so uncommitted edits and roadmaps git ignores need no extra key. Heatmap results in `userData/cache/heatmap.json`, per repo, keyed by HEAD sha; they hold counts per day and author email, so changing the author filter needs no git call (8.6). The cache can be deleted at any time without losing anything.
 
 ## 4. Navigation
 
@@ -184,7 +184,7 @@ Name; folder path with an **Open folder** button (`shell.openPath`); deadline wi
 - Rows: roadmap phases (section 7) in file order, then milestones sorted by `end`.
 - Milestone with `start` and `end`: a bar. With only `end`: a diamond.
 - States: done (muted), overdue (undone and `end` before today: warning colour), upcoming or in progress (accent).
-- Roadmap phase: done phases span first tick to last tick; a phase closed by a `CLOSED` marker without ticks is a diamond at its closed date; active phases span first tick to today with an open right edge; pending phases show the label only, greyed; a phase with no history shows the label and a small "no history" tag.
+- Roadmap phase: done phases span first tick to last tick; a phase closed by a `CLOSED` marker without ticks is a diamond at its closed date; active phases span first tick to today with an open right edge; pending phases show the label only, greyed; when the roadmap has no history (7.2) phases show the label and a small "no history" tag; a done or active phase whose checked items have no tick dates (ticked after the file left git, or not yet committed) shows the label and a small "undated" tag. Dates are never guessed.
 - A vertical line for today and a labelled one for the deadline.
 - Range presets: 1M, 3M, 6M, All. 1M, 3M and 6M span 30, 91 and 182 days with today at one third of the width; All runs from the earliest date shown (milestone dates, the deadline, today) to the latest, with 7 days of margin on each side. Default 3M. The chosen preset is remembered per project (renderer local storage). Week grid lines, month labels.
 - Nothing silently disappears at the edges: a deadline outside the range gets an edge marker with its date; a bar that runs past an edge is clipped with an arrow; a milestone entirely outside the range keeps its row label and shows an edge arrow.
@@ -232,7 +232,7 @@ At the top of Overview: "N folders have a roadmap but no project." Candidates ar
 - Heading: `^(#{1,6})\s+(.*)$`.
 - Checkbox item: `^\s*[-*+]\s+\[([ xX])\]\s+(.*)$`. Every checkbox, at any indent, is an item. It belongs to the nearest heading above it.
 - A heading is a **phase** if at least one item belongs to it, or if its text contains a closed marker: `\b(?:CLOSED|DONE)\s+(\d{4}-\d{2}-\d{2})\b` (case-insensitive).
-- A phase's **group** is the nearest heading above it with a lower level that is not itself a phase (for example `## v1.0: "Plays my library"` above `### Phase 0: Scaffold`).
+- A phase's **group** is the nearest heading above it with a lower level that is not itself a phase (for example `## v1.0: "Plays my library"` above `### Phase 0: Scaffold`). A level-1 heading is the document title and is never a group.
 - Phase object: `{ key, title, group, items: [{ text, checked, line }], closedAt }`. `title` is the heading text without the closed marker and trailing dashes or spaces. `key` is `title` lower-cased with whitespace collapsed.
 - Status: `done` if `closedAt` is set or every item is checked (at least one item); `active` if some are checked; `pending` otherwise.
 
@@ -240,9 +240,9 @@ The three roadmap styles in use at kickoff, which the fixtures must cover:
 
 | Project | Style | Expected |
 |---|---|---|
-| majula | `## Phase N — Title — CLOSED YYYY-MM-DD`, plain bullets, no checkboxes | Phases with `closedAt`, no items, all done |
-| momenta-excitantia-et-aura | `## v1.0` group, `### Phase N: Title`, checkboxes | Phases 0–7 under group v1.0 |
-| projeto-veiculos | `## Phase N — Title`, checkboxes | Phases 0–8 |
+| majula | `## Phase N — Title — CLOSED YYYY-MM-DD`, plain bullets, no checkboxes | Phases 0–7 with `closedAt`, no items, all done, no group; "Standing work" and "Gate register" are not phases |
+| momenta-excitantia-et-aura | `## v1.0` group, `### Phase N: Title`, checkboxes | Phases 0–9 under group v1.0; Phases 2 and 4 active, the rest done; "Post-v1" (no checkboxes) is not a phase |
+| projeto-veiculos | `## Phase N — Title`, checkboxes | Phases 0–8, all done, no group; "Optional extensions" is not a phase |
 
 Ephemeris keeps its roadmap in `GOALS.md` and progress in `PROGRESS.md` tables. That format is not parsed; Ephemeris gets manual milestones.
 
@@ -267,7 +267,7 @@ Each current checked item gets the date of its latest tick, found by matching it
 
 Phase dates: `start` is the earliest item tick date; `end` is the latest item tick date when the phase is done, or `closedAt` for closed-marker phases.
 
-If the folder is not a repo, the file is untracked, or git fails, history is `null`; parsing still works and the Gantt shows "no history".
+A roadmap that has since left git (deleted from the repo, now ignored) still has the history of its past commits: `git log` on the path returns them. A commit that only removes lines changes no tick. If the folder is not a repo, git has never seen the file, or git fails, history is `null`; parsing still works and the Gantt shows "no history".
 
 Cache as in 3.6.
 
