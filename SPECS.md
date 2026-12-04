@@ -327,11 +327,13 @@ A drawer on the right (Ctrl+K). Shows the conversation (Gabriel's messages, and 
   - `--tools Read,Edit` (the built-in tools that exist at all) and `--permission-mode dontAsk` (anything not allowed below is denied, whatever the user's settings default to)
   - `--allowedTools "Read,Edit(./config.json),Edit(./projects.json)"` (paths relative to the working directory)
   - `--append-system-prompt "<in-app prompt>"` (below)
-  - `--resume <session_id>` on every turn after the first, using `session_id` from the previous turn's JSON
+  - `--session-id <uuid>` on the first turn, an id the app picks, so a turn ended by Stop or the timeout can still be resumed; `--resume <uuid>` with the same id on every turn after that (the JSON's `session_id` echoes it)
 - **Prompt on stdin.** First turn: `"/cc "` + the user's text when Use /cc is on, otherwise the text alone; then a blank line and the current state as `<state>{buildState JSON}</state>`. Later turns: the user's text only.
 - In-app prompt text:
 
   > You are running inside the Command Center desktop app, not a terminal. The derived state is attached to the first message as JSON; do not run commands to get it. AskUserQuestion is not available: ask your questions as plain text and end your turn; the answer arrives as the next message. Do not launch or restart the app; it reloads by itself when config.json or projects.json changes. Edit only config.json and projects.json.
+
+  followed by "They are `<dataDir>/config.json` and `<dataDir>/projects.json`." With only Read and Edit, Claude has no way to search for the files, and without their paths it asks for them (seen with Claude Code 2.1.239).
 
 - With `--tools Read,Edit` and `--permission-mode dontAsk`, Bash, web and every other tool are unavailable, and Edit works only on the two files. Flag names checked against Claude Code 2.1.239 (ROADMAP Phase 6).
 

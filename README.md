@@ -125,6 +125,16 @@ The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the
 
 Clicking a milestone anywhere in Overview opens its project with that milestone ready to edit; anything else opens the project. Archived projects stay out of Overview.
 
+## Ask Claude
+
+**Ask Claude** in the sidebar (Ctrl+K) opens a drawer that talks to the Claude Code CLI already on this machine, so `/cc`, or any request about your projects, runs without a terminal. Claude can read and edit only `config.json` and `projects.json`; it has no shell, web or other tools. **Use /cc** starts the conversation with the skill. Enter sends, Shift+Enter adds a line, **Stop** ends a running turn, and **New conversation** starts over.
+
+Tokens are used only when you press Send; each reply shows its cost as an estimate. Before every turn the app keeps a copy of both files. If Claude leaves either one invalid, the copy is put back and the reply says why. Otherwise a **Changes** line lists what changed, and **Undo** puts the copy back, as long as nothing has changed the files since.
+
+## Settings
+
+**Settings** in the sidebar edits the data folder, the Claude command (a name like `claude` or a full path; **Check** shows what it resolves to and its version, which costs nothing), whether new conversations start with `/cc`, the turn timeout, the busy-week threshold and your commit emails. Nothing changes until **Save**, and an invalid value is refused with its reason.
+
 ## Network
 
 Offline by default; nothing leaves the machine. Setting `github.enabled: true` fetches public repo and star counts from the GitHub API (no auth, public data only). If it fails or times out, the page still renders — the footer just says GitHub was unreachable.
@@ -148,6 +158,7 @@ lib/projects.js      projects.json rules: validation, ids, changes, suggestions
 lib/docs.js          project docs and the guard on reading them
 lib/roadmap.js       roadmap phases and tick dates from git
 lib/overview.js      next steps, timeline lanes, workload weeks, calendar
+lib/claude.js        Ask Claude: finding the CLI, running a turn, the safety net
 config.json          everything git can't know
 public/              the page: app.js (shell), views/, components/
                      (components/gantt-model.js is the chart's tested layout math)

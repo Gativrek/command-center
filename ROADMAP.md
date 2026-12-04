@@ -63,10 +63,10 @@ Done when: Momenta's view shows Phases 0–6 as dated bars from real tick dates 
 Done when: with milestones in at least three projects, a week holding three or more of them shows the warning colour, and clicking any item on the timeline or calendar opens its project.
 
 ### Phase 6: Ask Claude
-- [ ] lib/claude.js: command resolution on Windows, arguments, prompt on stdin, `--resume`, timeout, Stop (SPECS 9.3, 9.6)
-- [ ] Snapshot, validation, restore and Undo, tested against a fake `claude` script (SPECS 9.4, 12)
-- [ ] Chat panel (SPECS 9.2, 9.5)
-- [ ] Settings view (SPECS 10)
+- [x] lib/claude.js: command resolution on Windows, arguments, prompt on stdin, `--resume`, timeout, Stop (SPECS 9.3, 9.6) (claude.cmd resolves to claude.exe, spawned without a shell; real CLI 2.1.239: JSON shape, `--session-id` then `--resume` keep one session, an allowed edit to config.json worked, README.txt and a new file stayed untouched, `/cc` runs in `-p` mode)
+- [x] Snapshot, validation, restore and Undo, tested against a fake `claude` script (SPECS 9.4, 12) (test/claude.test.js: invalid JSON and invalid projects.json restored, Undo refused after an outside change, Stop and timeout still checked)
+- [x] Chat panel (SPECS 9.2, 9.5) (hidden mode with the fake CLI, both themes: reply, Changes line, Undo, refused Undo, restore message, stderr tail, Stop, markdown, Use /cc locked after the first turn)
+- [x] Settings view (SPECS 10) (hidden mode: invalid timeout and email refused with nothing saved, Check resolves the command, Save writes settings.json)
 
 Done when: in the app, `/cc` asks about writing, Gabriel answers in the panel, config.json changes, the Shipping view updates by itself, and Undo restores the previous file.
 
