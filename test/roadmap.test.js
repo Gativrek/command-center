@@ -181,3 +181,21 @@ test('parseHistoryLog reads the git format and returns oldest first', () => {
   assert.deepEqual(commits.map((c) => c.date), ['2026-01-01', '2026-01-02']);
   assert.deepEqual(trackTicks(commits), [{ text: 'one', date: '2026-01-02' }]);
 });
+
+test('loadRoadmap: dated phases, a cache entry per HEAD, and plain errors', async (t) => {
+  const { loadRoadmap } = await import('../lib/roadmap.js');
+  const { writeFile } = await import('node:fs/promises');
+  const a = doc('## P', '- [ ] one');
+  const b = doc('## P', '- [x] one');
+  const { repo } = await history(t, [['2026-07-01', a], ['2026-07-02', b]]);
+  const first = await loadRoadmap(repo.dir, 'ROADMAP.md', { cache: { [`${repo.dir}::ROADMAP.md::old`]: [], 'other::x.md::1': [] } });
+  assert.deepEqual([first.history, first.phases[0].start, first.phases[0].end], ['git', '2026-07-02', '2026-07-02']);
+  assert.deepEqual(Object.keys(first.cache).length, 2, 'old HEAD entry dropped, other roadmaps kept');
+  const again = await loadRoadmap(repo.dir, 'ROADMAP.md', { cache: first.cache, runGit: async (d, args) => (args[0] === 'rev-parse' ? repo.git(['rev-parse', 'HEAD']) : assert.fail('log called')) });
+  assert.equal(again.phases[0].end, '2026-07-02');
+  assert.match((await loadRoadmap(repo.dir, 'GONE.md')).error, /not found/);
+  assert.equal((await loadRoadmap(repo.dir, null)).phases, null);
+  await writeFile(join(repo.dir, 'PLAIN.md'), doc('## Q', '- [x] two'));
+  const plain = await loadRoadmap(repo.dir, 'PLAIN.md');
+  assert.deepEqual([plain.history, plain.phases[0].undated], [null, false]);
+});

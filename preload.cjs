@@ -42,6 +42,9 @@ contextBridge.exposeInMainWorld('cc', {
     info: (id) => call('cc:project.info', id),
     openFolder: (id) => call('cc:project.openFolder', id),
   },
+  roadmap: {
+    get: (id) => call('cc:roadmap.get', id),
+  },
   docs: {
     read: ({ id, relPath }) => call('cc:docs.read', { id, relPath }),
     open: ({ id, relPath }) => call('cc:docs.open', { id, relPath }),

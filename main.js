@@ -22,6 +22,7 @@ import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError
 import { read, write, writeAtomic, ConflictError } from './lib/store.js';
 import { buildHeatmap, resolveAuthorEmails } from './lib/heatmap.js';
 import { watchDataDir } from './lib/watch.js';
+import { loadRoadmap } from './lib/roadmap.js';
 import { localToday } from './lib/dates.js';
 import { applyDecide, applyUndo, DecisionError } from './lib/decisions.js';
 import {
@@ -367,6 +368,28 @@ handle('cc:project.info', async (id) => {
   if (!folderExists) return { folder: p.folder, folderExists, git: null, docs: [], mdFiles: [] };
   const [git, docs] = await Promise.all([readProject(dirname(p.folder), basename(p.folder)), listDocs(p.folder)]);
   return { folder: p.folder, folderExists, git: git.isRepo ? git : null, docs, mdFiles: listRootMarkdown(p.folder) };
+});
+
+// Roadmap phases with tick dates (SPECS 6.2, 6.5, 7). The history cache lives
+// in userData/cache (3.6); reads run one at a time so they never race on it.
+const roadmapCachePath = () => join(userData(), 'cache', 'roadmap-history.json');
+let roadmapQueue = Promise.resolve();
+
+handle('cc:roadmap.get', (id) => {
+  const run = roadmapQueue.then(async () => {
+    const p = await projectById(id);
+    const cache = await read(roadmapCachePath()).then((r) => r.data || {}, () => ({}));
+    const { cache: next, ...roadmap } = await loadRoadmap(p.folder, p.roadmap, { cache });
+    if (next !== cache) {
+      try {
+        await mkdir(dirname(roadmapCachePath()), { recursive: true });
+        await writeAtomic(roadmapCachePath(), Buffer.from(JSON.stringify(next), 'utf8'));
+      } catch { /* the cache is optional */ }
+    }
+    return { ...roadmap, today: localToday() };
+  });
+  roadmapQueue = run.catch(() => {});
+  return run;
 });
 
 handle('cc:docs.read', async (args) => {
