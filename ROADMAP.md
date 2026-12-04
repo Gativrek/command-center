@@ -74,6 +74,6 @@ Done when: in the app, `/cc` asks about writing, Gabriel answers in the panel, c
 - [ ] Update the `/cc` skill per SPECS 11, after showing Gabriel the diff
 - [ ] Empty and error states: no projects, folder missing, invalid projects.json, git missing, Claude CLI missing
 - [ ] Performance check against SPECS 12
-- [ ] Final README pass; tag `v2.0.0`
+- [ ] Final README pass; version `2.0.0` in package.json; tag `v2.0.0` locally (no remote yet, nothing pushed)
 
 Done when: a fresh install on this machine, using the existing config.json, needs no step beyond the installer.

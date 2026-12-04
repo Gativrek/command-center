@@ -148,6 +148,10 @@ Every change to `projects.json` the renderer asks for carries the `version` it l
 
 `userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha` (7.2). It holds the tick events read from git; matching them to the current file's items runs on every read, so uncommitted edits and roadmaps git ignores need no extra key. Heatmap results in `userData/cache/heatmap.json`, per repo, keyed by HEAD sha; they hold counts per day and author email, so changing the author filter needs no git call (8.6). The cache can be deleted at any time without losing anything.
 
+### 3.7 git not found
+
+At startup main runs `git --version` once. If it fails, every view still renders from `config.json` and `projects.json`, and a banner under the title bar says: "git not found. Repo states, the activity heatmap and roadmap dates are unavailable until git is installed and on PATH." Nothing else changes: each git call already treats a failure as "can't tell".
+
 ## 4. Navigation
 
 Left sidebar:
@@ -161,6 +165,8 @@ Left sidebar:
 Shortcuts: Ctrl+1 Overview, Ctrl+2 Shipping, Ctrl+K Ask Claude, F5 refresh.
 
 An entry or shortcut appears only once the phase that makes it work has landed (ROADMAP); there are no disabled placeholders.
+
+With no active projects, the sidebar's project list shows "No projects yet", and Overview replaces Next steps, Timeline and Calendar with one panel: "No projects yet. Create one with + New project, or add a suggested folder above." Suggestions and Activity still show, since they don't depend on projects.
 
 Visual style continues v1 (`style.css`, light and dark themes, the theme toggle).
 
@@ -380,6 +386,7 @@ Applied in ROADMAP Phase 7 to Gabriel's `/cc` skill (`~/.claude/skills/cc/SKILL.
 - Step 4: the file is `<dataDir>/config.json` (default unchanged). Add the `projects.json` shape.
 - New step 3c, **deadlines**: every run, list milestones that are overdue or due within 14 days, ask which are done or should move, and write the answers to `projects.json`. Never invent a date.
 - Step 5 (launch): replace `preview_start` and the `launch.json` note with "open Command Center from the Start menu; in development, `npm start`".
+- "Context worth carrying": drop the stale `launch.json` warning, and say that **Ask Claude** in the app runs this skill (9).
 
 ## 12. Testing and performance
 
@@ -395,6 +402,8 @@ Applied in ROADMAP Phase 7 to Gabriel's `/cc` skill (`~/.claude/skills/cc/SKILL.
 - the Claude runner against a fake `claude` script (a Node script that reads stdin, edits or corrupts the files, and prints a JSON result): valid edit, invalid edit restored, undo, undo refused after a later change, timeout
 
 Performance, with the roots configured at kickoff (around 40 projects): Overview first paint within 1.5 s with a warm cache; cold roadmap history within 3 s.
+
+How it's measured: hidden mode (`CC_HIDDEN=1`) against the real data folder, read-only (nothing is clicked), with the hidden profile's cache deleted first. The first launch is the cold run and a second launch the warm one. First paint is the time from page load until the Next steps cards and the timeline are drawn. Cold roadmap history is the slowest `roadmap.get` for any project on the cold run.
 
 ## 13. Defaults chosen by the spec author
 
