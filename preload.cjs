@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld('cc', {
     info: (id) => call('cc:project.info', id),
     openFolder: (id) => call('cc:project.openFolder', id),
   },
+  overview: {
+    get: () => call('cc:overview.get'),
+    workload: ({ start, end }) => call('cc:overview.workload', { start, end }),
+    calendar: (month) => call('cc:overview.calendar', { month }),
+  },
   roadmap: {
     get: (id) => call('cc:roadmap.get', id),
   },

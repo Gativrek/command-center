@@ -13,7 +13,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 import { buildState } from './lib/derive.js';
-import { readProject } from './lib/git.js';
+import { readProject, git as runGit } from './lib/git.js';
 import {
   validate, emptyProjects, createProject, updateProject, deleteProject, ignoreFolder, projectDot, suggestions,
   addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, ProjectError,
@@ -22,8 +22,9 @@ import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError
 import { read, write, writeAtomic, ConflictError } from './lib/store.js';
 import { buildHeatmap, resolveAuthorEmails } from './lib/heatmap.js';
 import { watchDataDir } from './lib/watch.js';
-import { loadRoadmap } from './lib/roadmap.js';
-import { localToday } from './lib/dates.js';
+import { loadRoadmap, parse as parseRoadmap } from './lib/roadmap.js';
+import { nextSteps, timelineLanes, workloadWeeks, calendarMonth } from './lib/overview.js';
+import { localToday, isISODate } from './lib/dates.js';
 import { applyDecide, applyUndo, DecisionError } from './lib/decisions.js';
 import {
   APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig,
@@ -390,6 +391,55 @@ handle('cc:roadmap.get', (id) => {
   });
   roadmapQueue = run.catch(() => {});
   return run;
+});
+
+// Overview (SPECS 8). Roadmaps are parsed only (no tick history); git is asked
+// for the latest commit only of projects whose card has no date.
+async function overviewProjects() {
+  const r = await readProjects();
+  return (r.data?.projects || []).filter((p) => !p.archived);
+}
+
+handle('cc:overview.get', async () => {
+  const today = localToday();
+  const projects = await overviewProjects();
+  const roadmaps = {};
+  await Promise.all(projects.map(async (p) => {
+    if (!p.folder || !p.roadmap) return;
+    try {
+      const doc = await readDoc(p.folder, p.roadmap);
+      roadmaps[p.id] = doc.text == null ? null : parseRoadmap(doc.text);
+    } catch {
+      roadmaps[p.id] = null;   // missing or unreadable: the card just has no roadmap line
+    }
+  }));
+  const first = nextSteps(projects, { roadmaps, today });
+  const lastCommit = {};
+  await Promise.all(first.cards.filter((c) => !c.overdueSince && !c.nextDate).map(async (c) => {
+    const folder = projects.find((p) => p.id === c.id)?.folder;
+    lastCommit[c.id] = folder ? (await runGit(folder, ['log', '-1', '--format=%cI'])) || null : null;
+  }));
+  const { settings } = await loadSettings(userData());
+  return {
+    today,
+    workloadWarn: settings.workloadWarn,
+    nextSteps: nextSteps(projects, { roadmaps, lastCommit, today }),
+    lanes: timelineLanes(projects, today),
+  };
+});
+
+handle('cc:overview.workload', async (args) => {
+  const start = str(args?.start, 'Start');
+  const end = str(args?.end, 'End');
+  if (!isISODate(start) || !isISODate(end) || start > end) throw badArgs('Expected a start and end date, YYYY-MM-DD.');
+  const { settings } = await loadSettings(userData());
+  return workloadWeeks(await overviewProjects(), { start, end, warn: settings.workloadWarn });
+});
+
+handle('cc:overview.calendar', async (args) => {
+  const month = str(args?.month, 'Month');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw badArgs('Month must be YYYY-MM.');
+  return calendarMonth(await overviewProjects(), month, localToday());
 });
 
 handle('cc:docs.read', async (args) => {
