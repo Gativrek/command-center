@@ -1,5 +1,5 @@
-// Project view (SPECS 6.1-6.4, 6.6): header, timeline and milestones, notes
-// and the docs viewer.
+// Project view (SPECS 6.1-6.6): header, timeline and milestones, roadmap
+// progress, notes and the docs viewer.
 
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/dompurify.js';
@@ -15,6 +15,9 @@ import { cc } from '../cc.js';
 let currentId = null;
 let info = null;            // cc.project.info for currentId
 let infoFor = null;
+let roadmap = null;         // cc.roadmap.get for roadmapFor
+let roadmapFor = null;      // `${id}::${folder}::${roadmap file}`: refetched when any changes
+const openPhases = new Map();   // project id -> Set of phase keys expanded in the list
 const tabByProject = new Map();   // remembered doc tab per project
 
 /* ── Header ───────────────────────────────────────────────────────────────── */
@@ -97,9 +100,11 @@ function msDates(m) {
 function paintTimeline(p) {
   const preset = presetOf(p.id);
   for (const b of document.querySelectorAll('#p-range [data-range]')) b.setAttribute('aria-pressed', String(b.dataset.range === preset));
+  const r = roadmapFor === roadmapKey(p) ? roadmap : null;
   renderGantt($('#p-gantt'), {
-    milestones: p.milestones || [], deadline: p.deadline, today: P.today, preset,
-    onPick: (id) => startEdit(id, { focus: true }),
+    milestones: p.milestones || [], phases: r?.phases || [], history: r?.history ?? null,
+    deadline: p.deadline, today: P.today, preset,
+    onPick: (id) => (id.startsWith('phase:') ? revealPhase(p, Number(id.slice(6))) : startEdit(id, { focus: true })),
   });
   const form = $('#p-ms-add');
   for (const c of form.elements) c.disabled = editingDisabled();
@@ -261,6 +266,146 @@ function initTimeline() {
       errLine.textContent = err.message;
       errLine.hidden = false;
     }
+  });
+}
+
+/* ── Roadmap progress (SPECS 6.5) ────────────────────────────────────────── */
+
+const roadmapKey = (p) => `${p.id}::${p.folder || ''}::${p.roadmap || ''}`;
+
+async function loadRoadmapFor(p) {
+  const key = roadmapKey(p);
+  let result;
+  try {
+    result = await cc.roadmap.get(p.id);
+  } catch (err) {
+    result = { file: p.roadmap, phases: null, history: null, error: err.message };
+  }
+  if (currentId !== p.id) return;   // a slower read for a project no longer shown
+  roadmap = result;
+  roadmapFor = key;
+}
+
+function inlineMarkdown(text) {
+  const frag = DOMPurify.sanitize(marked.parseInline(text, { gfm: true, async: false }), {
+    RETURN_DOM_FRAGMENT: true,
+    FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'input', 'img'],
+    FORBID_ATTR: ['style'],
+  });
+  return frag;
+}
+
+const STATUS_PILL = { done: ['pill pill-ok', 'done'], active: ['pill pill-accent', 'in progress'], pending: ['pill pill-mute', 'not started'] };
+
+function phaseNode(p, phase, index) {
+  const checked = phase.items.filter((i) => i.checked).length;
+  const total = phase.items.length;
+  const details = el('details', `rm-phase rm-${phase.status}`);
+  details.dataset.index = String(index);
+  const open = openPhases.get(p.id);
+  details.open = !!open?.has(phase.key);
+  details.addEventListener('toggle', () => {
+    if (!openPhases.has(p.id)) openPhases.set(p.id, new Set());
+    openPhases.get(p.id)[details.open ? 'add' : 'delete'](phase.key);
+  });
+  const summary = el('summary', 'rm-summary');
+  summary.append(el('span', 'rm-title', phase.title));
+  if (total) {
+    const bar = el('span', 'rm-bar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `${checked} of ${total} checked`);
+    const fill = el('span', 'rm-fill');
+    fill.style.width = `${Math.round((checked / total) * 100)}%`;
+    bar.append(fill);
+    summary.append(bar, el('span', 'rm-count', `${checked}/${total}`));
+  } else {
+    summary.append(el('span', 'rm-count', phase.closedAt ? `closed ${shortDate(phase.closedAt)}` : 'no items'));
+  }
+  let dates = '';
+  if (phase.start && phase.end && phase.start !== phase.end) dates = `${shortDate(phase.start)} – ${shortDate(phase.end)}`;
+  else if (phase.end && !phase.closedAt) dates = shortDate(phase.end);
+  else if (phase.start && !phase.end) dates = `since ${shortDate(phase.start)}`;
+  summary.append(el('span', 'rm-dates', dates));
+  const [cls, label] = STATUS_PILL[phase.status];
+  const pills = el('span', 'rm-pills');
+  if (phase.undated) pills.append(el('span', 'pill pill-hold', 'undated'));
+  pills.append(el('span', cls, label));
+  summary.append(pills);
+  details.append(summary);
+
+  if (total) {
+    const list = el('ul', 'rm-items');
+    for (const item of phase.items) {
+      const li = el('li', item.checked ? 'rm-item is-checked' : 'rm-item');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = item.checked;
+      box.disabled = true;
+      box.setAttribute('aria-label', item.checked ? 'Checked' : 'Not checked');
+      const text = el('span', 'rm-text');
+      text.append(inlineMarkdown(item.text));
+      li.append(box, text);
+      if (item.date) li.append(el('span', 'rm-date', shortDate(item.date)));
+      list.append(li);
+    }
+    details.append(list);
+  } else {
+    details.append(el('p', 'muted rm-empty', 'No checklist: this phase is marked closed in the file.'));
+  }
+  return details;
+}
+
+function paintRoadmap(p) {
+  const panel = $('#p-roadmap-panel');
+  const host = $('#p-roadmap');
+  const sub = $('#p-roadmap-sub');
+  if (!p.folder || !p.roadmap) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  if (roadmapFor !== roadmapKey(p)) {
+    sub.textContent = 'Reading…';
+    return;
+  }
+  const r = roadmap;
+  if (r.error) {
+    sub.textContent = r.error;
+    host.replaceChildren();
+    return;
+  }
+  const phases = r.phases || [];
+  const done = phases.filter((x) => x.status === 'done').length;
+  const parts = [`${r.file}, read-only`, phases.length ? `${done} of ${phases.length} ${plural(phases.length, 'phase')} done` : 'no phases found'];
+  if (!r.history) parts.push('no git history, so phases have no dates');
+  sub.textContent = `${parts.join(' · ')}.`;
+  const nodes = [];
+  let group;
+  phases.forEach((phase, i) => {
+    if (phase.group !== group) {
+      group = phase.group;
+      if (group) nodes.push(el('h3', 'rm-group', group));
+    }
+    nodes.push(phaseNode(p, phase, i));
+  });
+  host.replaceChildren(...nodes);
+}
+
+function revealPhase(p, index) {
+  const node = $(`#p-roadmap details[data-index="${index}"]`);
+  if (!node) return;
+  node.open = true;
+  node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  node.querySelector('summary')?.focus();
+}
+
+function initRoadmap() {
+  $('#p-roadmap').addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (!a) return;
+    e.preventDefault();   // nothing in the roadmap navigates the app
+    const href = a.getAttribute('href') || '';
+    if (/^https:\/\//i.test(href)) window.open(href);
   });
 }
 
@@ -460,13 +605,24 @@ export async function showProject(id, { fresh = false } = {}) {
     for (const id2 of ['#p-folder', '#p-deadline', '#p-git']) $(id2).replaceChildren();
     $('#p-docs-panel').hidden = true;
     $('#p-timeline').hidden = true;
+    $('#p-roadmap-panel').hidden = true;
     return null;
   }
   $('#p-timeline').hidden = false;
   paintHeader(p);
   paintTimeline(p);
+  paintRoadmap(p);
   paintNotes(p);
   paintDocs(p);
+  // The roadmap is derived state: re-read on fresh refreshes and when its folder or file changes.
+  if (fresh || roadmapFor !== roadmapKey(p)) {
+    loadRoadmapFor(p).then(() => {
+      const now = findProject(id);
+      if (currentId !== id || !now || roadmapFor !== roadmapKey(now)) return;
+      paintTimeline(now);
+      paintRoadmap(now);
+    });
+  }
   if (changedProject || fresh || infoFor !== id) {
     await loadInfo(id);
     if (currentId !== id) return p;
@@ -481,6 +637,7 @@ export async function showProject(id, { fresh = false } = {}) {
 export function initProjectView() {
   initNotes();
   initTimeline();
+  initRoadmap();
   initDocs();
   $('#p-edit').addEventListener('click', () => {
     const p = findProject(currentId);

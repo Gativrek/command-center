@@ -22,9 +22,18 @@ function s(tag, attrs = {}, text) {
 const shortDate = (iso, today) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined,
   { month: 'short', day: 'numeric', ...(iso.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) });
 
-const STATE_TEXT = { done: 'Done', overdue: 'Overdue', upcoming: 'Upcoming' };
+const STATE_TEXT = { done: 'Done', overdue: 'Overdue', upcoming: 'Upcoming', active: 'In progress', pending: 'Not started' };
 
 function hoverText(row, today) {
+  if (row.phase) {
+    let dates;
+    if (row.kind === 'label') dates = row.tag ? `No dates (${row.tag})` : 'No ticks yet';
+    else if (!row.start) dates = `Closed ${shortDate(row.end, today)}`;
+    else if (row.openRight) dates = `${shortDate(row.start, today)} – today`;
+    else dates = `${shortDate(row.start, today)} – ${shortDate(row.end, today)}`;
+    const count = row.total ? `\n${row.checked}/${row.total} checked` : '';
+    return `${row.group ? `${row.group} · ` : ''}${row.title}\n${dates}${count}\n${STATE_TEXT[row.state]}`;
+  }
   const dates = row.start ? `${shortDate(row.start, today)} – ${shortDate(row.end, today)}` : shortDate(row.end, today);
   return `${row.title}\n${dates}\n${STATE_TEXT[row.state]}`;
 }
@@ -43,12 +52,13 @@ function arrow(x, cy, dir, cls) {
 function draw(host, opts) {
   const width = Math.max(host.clientWidth, LABEL_WIDTH + 200);
   const L = layout({
-    milestones: opts.milestones, deadline: opts.deadline, today: opts.today, preset: opts.preset,
+    milestones: opts.milestones, phases: opts.phases || [], history: opts.history ?? null,
+    deadline: opts.deadline, today: opts.today, preset: opts.preset,
     width: width - EDGE_PAD, labelWidth: LABEL_WIDTH, rowHeight: ROW_HEIGHT, top: TOP,
   });
   const height = L.height;
   const svg = s('svg', { class: 'gantt', width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
-    'aria-label': `Timeline of ${opts.milestones.length} milestones` });
+    'aria-label': `Timeline of ${L.phaseCount} roadmap phases and ${opts.milestones.length} milestones` });
   const plotTop = TOP - 4;
 
   // Grid: weeks, then months over them.
@@ -61,15 +71,17 @@ function draw(host, opts) {
 
   // Rows.
   L.rows.forEach((row, i) => {
-    const g = s('g', { class: `g-row g-${row.state}`, 'data-id': row.id, tabindex: 0, role: 'button' });
+    const g = s('g', { class: `g-row g-${row.state}${row.phase ? ' g-phase' : ''}`, 'data-id': row.id, tabindex: 0, role: 'button' });
     const cy = row.y + ROW_HEIGHT / 2;
     g.append(s('title', {}, hoverText(row, opts.today)));
     g.append(s('rect', { x: 0, y: row.y, width, height: ROW_HEIGHT, class: `g-hit${i % 2 ? ' g-alt' : ''}` }));
     g.append(s('text', { x: 4, y: cy + 4, class: 'g-label' }, fitLabel(row.title, LABEL_WIDTH - 16)));
-    if (row.outside) {
+    if (row.kind === 'label') {
+      if (row.tag) g.append(s('text', { x: L.plotLeft + 8, y: cy + 4, class: 'g-tag' }, row.tag));
+    } else if (row.outside) {
       const tip = row.outside === 'left' ? L.plotLeft - 2 : L.plotRight + EDGE_PAD - 2;
       g.append(arrow(tip, cy, row.outside, 'g-mark'));
-      const date = shortDate(row.end, opts.today);
+      const date = shortDate(row.end, opts.today);   // a closed phase has only an end
       g.append(row.outside === 'left'
         ? s('text', { x: L.plotLeft + 8, y: cy + 4, class: 'g-edge-label' }, `← ${row.start ? `${shortDate(row.start, opts.today)} – ` : ''}${date}`)
         : s('text', { x: L.plotRight - 8, y: cy + 4, class: 'g-edge-label', 'text-anchor': 'end' }, `${date} →`));
@@ -77,12 +89,18 @@ function draw(host, opts) {
       g.append(s('rect', { x: row.x1, y: cy - BAR_HEIGHT / 2, width: Math.max(row.x2 - row.x1, 2), height: BAR_HEIGHT, rx: 2, class: 'g-mark' }));
       if (row.clipLeft) g.append(arrow(row.x1 - 2, cy, 'left', 'g-mark'));
       if (row.clipRight) g.append(arrow(row.x2 + ARROW + 2, cy, 'right', 'g-mark'));
+      else if (row.openRight) g.append(s('line', { x1: row.x2, x2: Math.min(row.x2 + 14, L.plotRight + EDGE_PAD), y1: cy, y2: cy, class: 'g-open' }));
     } else {
       const d = DIAMOND;
       g.append(s('polygon', { points: `${row.cx},${cy - d} ${row.cx + d},${cy} ${row.cx},${cy + d} ${row.cx - d},${cy}`, class: 'g-mark' }));
     }
     svg.append(g);
   });
+
+  if (L.phaseCount && L.rows.length > L.phaseCount) {
+    const y = TOP + L.phaseCount * ROW_HEIGHT;
+    svg.append(s('line', { x1: 0, x2: width, y1: y, y2: y, class: 'g-divider' }));
+  }
 
   if (!L.rows.length) {
     svg.append(s('text', { x: 4, y: TOP + ROW_HEIGHT / 2 + 4, class: 'g-empty' }, 'No milestones yet. Add one below.'));
@@ -114,7 +132,8 @@ function draw(host, opts) {
 
 /**
  * Render into `host` and keep it sized to the host's width.
- * opts: { milestones, deadline, today, preset, onPick(id) }
+ * opts: { milestones, phases, history, deadline, today, preset, onPick(id) }
+ * onPick gets a milestone id, or `phase:<index>` for a roadmap phase.
  */
 export function renderGantt(host, opts) {
   host._gantt = opts;

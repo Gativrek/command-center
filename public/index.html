@@ -109,7 +109,7 @@
           <div class="panel-head panel-head-row">
             <div>
               <h2>Timeline</h2>
-              <p class="sub" id="p-timeline-sub">Milestones by end date. Click one to edit it.</p>
+              <p class="sub" id="p-timeline-sub">Roadmap phases, then milestones by end date. Click a milestone to edit it.</p>
             </div>
             <div class="seg" role="group" aria-label="Time range" id="p-range">
               <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
@@ -127,6 +127,14 @@
             <button type="submit" class="btn-primary">Add</button>
             <p class="inline-error ms-error" hidden></p>
           </form>
+        </section>
+
+        <section class="panel" id="p-roadmap-panel" hidden>
+          <div class="panel-head">
+            <h2>Roadmap</h2>
+            <p class="sub" id="p-roadmap-sub"></p>
+          </div>
+          <div id="p-roadmap" class="roadmap"></div>
         </section>
 
         <section class="panel">
