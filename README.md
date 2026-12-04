@@ -2,13 +2,13 @@
 
 A local dashboard that answers one question: **what have I finished that isn't out yet?**
 
-A Windows desktop app (Electron). Runs entirely on your machine: no database, no server, no network unless you turn GitHub on. Git is read, never written. Everything git can't know lives in one `config.json`.
+A Windows desktop app (Electron). Runs entirely on your machine: no database, no server, no network unless you use Ask Claude or turn GitHub on. Git is read, never written. Everything git can't know lives in two files: `config.json` (what you intend to ship) and `projects.json` (projects, deadlines and milestones).
 
 ## Running it
 
 Installed: open **Command Center** from the Start menu.
 
-From the repository (Node 20+, git on PATH):
+From the repository (Node 20+, git on PATH; without git the app still opens, says so, and shows what it can from the two files):
 
 ```bash
 npm install
@@ -23,15 +23,20 @@ The installer is unsigned, so Windows SmartScreen asks for confirmation the firs
 
 ### Where the data lives
 
-- `config.json` lives in the **data folder**, by default `C:/Data/Claude/command-center` (this repository), where the `/cc` skill edits it. On first launch the app uses that folder if it has a `config.json`, and otherwise asks you to pick one.
-- App preferences (the data folder, window size) live in `%APPDATA%/Command Center/settings.json`.
+- `config.json` and `projects.json` live in the **data folder**, by default `C:/Data/Claude/command-center` (this repository), where the `/cc` skill edits it. On first launch the app uses that folder if it has a `config.json`, and otherwise asks you to pick one.
+- App preferences (the data folder, the Claude command, window size and the rest of **Settings**) live in `%APPDATA%/Command Center/settings.json`. Caches live in `%APPDATA%/Command Center/cache/` and are safe to delete.
 - `npm run state` finds the data folder from `CC_DATA_DIR`, then `settings.json`, then the repository folder.
 
 Dependencies: `electron` and `electron-builder` to run and package; `marked` and `dompurify` to render Markdown in the renderer. There is no UI framework or bundler.
 
 ## What it does
 
-Three panels:
+- **Overview**: next steps, a timeline, a calendar and a commit heatmap across your projects.
+- **Shipping**: what you finished but haven't shipped (below).
+- **A page per project**: milestones, roadmap progress, notes and docs.
+- **Ask Claude**: run `/cc`, or ask about your projects, without a terminal.
+
+The Shipping view has three panels:
 
 - **Last mile** — work that is finished but not shipped, sorted longest-stalled first. This is the point of the app.
 - **Proof of work** — only what a hiring manager or admissions committee can click. Counts published repos across *every* root, declared or merely watched — undercounting is the exact error this panel exists to fix.
@@ -116,7 +121,7 @@ You can edit `projects.json` by hand, or let `/cc` do it, while the app is open:
 
 ## Overview and shortcuts
 
-The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the v1 page). Overview, top to bottom:
+The sidebar switches between **Overview** (Ctrl+1) and **Shipping** (Ctrl+2, the v1 page), and opens **Ask Claude** (Ctrl+K) and **Settings**. F5 refreshes. Overview, top to bottom:
 
 - **Next steps**: a card per project with its next milestone, its roadmap's next unchecked item and its deadline. Overdue projects come first, then the nearest date, then projects with only roadmap work left, by latest commit. Projects with nothing pending are listed under "Nothing scheduled".
 - **Timeline**: milestones from every project on one axis, a lane per project, with deadlines as flags. **1M / 3M / 6M** start two weeks back. Under it, the **workload** strip counts each week's undone milestones and deadlines, and turns red from `workloadWarn` (settings, default 3); hover a week to see what's in it.
@@ -137,7 +142,7 @@ Tokens are used only when you press Send; each reply shows its cost as an estima
 
 ## Network
 
-Offline by default; nothing leaves the machine. Setting `github.enabled: true` fetches public repo and star counts from the GitHub API (no auth, public data only). If it fails or times out, the page still renders — the footer just says GitHub was unreachable.
+Offline by default; nothing leaves the machine. Two exceptions, both opt-in: **Ask Claude** sends your message, and on the first message the derived state, to Claude through the Claude Code CLI, only when you press Send. Setting `github.enabled: true` fetches public repo and star counts from the GitHub API (no auth, public data only). If it fails or times out, the page still renders — the footer just says GitHub was unreachable.
 
 ## Layout
 
@@ -170,6 +175,6 @@ v2 is specified in `SPECS.md` and tracked in `ROADMAP.md`.
 
 For automated checks during development, `CC_HIDDEN=1 npm start` runs the app without showing a window, with its own temporary profile, so it never touches or focuses a copy that is open. Add `CC_DATA_DIR=<folder>` to point it at a throwaway data folder instead of the real one.
 
-## Not in v1
+## Not yet
 
 **Network debt** — mentors, days since last contact, next ask. Cut for scope, and it's the one worth adding next: it has no derivable data source, so it's pure `config.json` plus a fourth panel that renders it. The seam is the same shape as `stalls[]`.

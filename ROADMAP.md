@@ -72,8 +72,8 @@ Done when: in the app, `/cc` asks about writing, Gabriel answers in the panel, c
 
 ### Phase 7: Skill update and polish
 - [ ] Update the `/cc` skill per SPECS 11, after showing Gabriel the diff
-- [ ] Empty and error states: no projects, folder missing, invalid projects.json, git missing, Claude CLI missing
-- [ ] Performance check against SPECS 12
+- [x] Empty and error states: no projects, folder missing, invalid projects.json, git missing, Claude CLI missing (hidden mode, throwaway data folder: "No projects yet" in sidebar and Overview; "Folder not found" with docs, git and roadmap saying why; invalid-file banner with editing off; git removed from PATH shows the banner and the rest renders; unresolvable command shows the drawer notice with Send off)
+- [x] Performance check against SPECS 12 (hidden mode on the real data folder: Overview first paint 1.33 s cold, 1.23-1.28 s warm against 1.5 s; cold roadmap history 132 ms for Momenta in the app, 200-280 ms for majula, projeto-veiculos and Momenta via the CLI including Node start, against 3 s)
 - [ ] Final README pass; version `2.0.0` in package.json; tag `v2.0.0` locally (no remote yet, nothing pushed)
 
 Done when: a fresh install on this machine, using the existing config.json, needs no step beyond the installer.
