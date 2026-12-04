@@ -42,6 +42,18 @@ contextBridge.exposeInMainWorld('cc', {
     info: (id) => call('cc:project.info', id),
     openFolder: (id) => call('cc:project.openFolder', id),
   },
+  claude: {
+    status: () => call('cc:claude.status'),
+    send: ({ text, useCc }) => call('cc:claude.send', { text, useCc }),
+    stop: () => call('cc:claude.stop'),
+    undo: (turnId) => call('cc:claude.undo', { turnId }),
+    reset: () => call('cc:claude.reset'),
+  },
+  settings: {
+    get: () => call('cc:settings.get'),
+    save: (patch) => call('cc:settings.save', patch),
+    checkClaude: (command) => call('cc:settings.checkClaude', { command }),
+  },
   overview: {
     get: () => call('cc:overview.get'),
     workload: ({ start, end }) => call('cc:overview.workload', { start, end }),

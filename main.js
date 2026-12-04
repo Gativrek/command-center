@@ -27,8 +27,13 @@ import { nextSteps, timelineLanes, workloadWeeks, calendarMonth } from './lib/ov
 import { localToday, isISODate } from './lib/dates.js';
 import { applyDecide, applyUndo, DecisionError } from './lib/decisions.js';
 import {
-  APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig,
+  APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig, checkSettingsPatch, SettingsError,
 } from './lib/settings.js';
+import {
+  resolveCommand, buildArgs, buildStdin, runTurn, parseResult, snapshot, checkTurn, undoTurn, quoteForCmd, ClaudeError,
+} from './lib/claude.js';
+import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -510,6 +515,123 @@ handle('cc:setup.choose', async () => {
   setupInfo = { needsSetup: false };
   startWatching();
   return { chosen: true, dataDir };
+});
+
+/* ── Ask Claude (SPECS 9) ──────────────────────────────────────────────── */
+
+// One conversation at a time, held here. The app picks the session id, so a
+// stopped turn can still be resumed. Turns with changes keep their snapshots
+// for Undo until New conversation.
+const convo = { session: null, turns: 0, running: null, undo: new Map() };
+let turnSeq = 0;
+
+async function claudeSettings() {
+  return (await loadSettings(userData())).settings.claude;
+}
+
+handle('cc:claude.status', async () => {
+  const c = await claudeSettings();
+  const resolved = await resolveCommand(c.command);
+  return {
+    found: !!resolved, command: c.command, path: resolved?.path ?? null, useCc: c.useCc,
+    running: !!convo.running, turns: convo.turns,
+  };
+});
+
+handle('cc:claude.send', async (args) => {
+  requireDataDir();
+  const text = typeof args?.text === 'string' ? args.text.trim() : '';
+  if (!text) throw badArgs('Type a message first.');
+  if (text.length > 20000) throw badArgs('That message is too long.');
+  if (convo.running) throw new ClaudeError('A turn is already running.', 'BUSY');
+  const c = await claudeSettings();
+  const resolved = await resolveCommand(c.command);
+  if (!resolved) throw new ClaudeError('Claude Code CLI not found.', 'NOTFOUND');
+
+  const first = convo.turns === 0;
+  convo.session ||= randomUUID();
+  const state = first ? await sharedState() : null;
+  const snap = await snapshot(dataDir);
+  const run = runTurn({
+    resolved, cwd: dataDir,
+    args: buildArgs({ session: convo.session, resume: !first }),
+    stdin: buildStdin({ text, first, useCc: typeof args.useCc === 'boolean' ? args.useCc : c.useCc, state }),
+    timeoutMs: c.timeoutSec * 1000,
+  });
+  convo.running = run;
+  convo.turns += 1;
+  let outcome;
+  try {
+    outcome = await run.done;
+  } finally {
+    convo.running = null;
+  }
+  // The safety net runs whatever ended the turn, Stop and timeout included (9.4).
+  const checked = await checkTurn(dataDir, snap);
+  const reply = parseResult(outcome, { timeoutSec: c.timeoutSec });
+  const turnId = ++turnSeq;
+  if (checked.changes?.length) convo.undo.set(turnId, { snap, after: checked.after });
+  return { turnId, reply, changes: checked.changes ?? [], restored: checked.restored ?? null };
+});
+
+handle('cc:claude.stop', () => {
+  convo.running?.stop();
+  return !!convo.running;
+});
+
+handle('cc:claude.undo', async (args) => {
+  const entry = convo.undo.get(args?.turnId);
+  if (!entry) throw new ClaudeError('Nothing to undo for that turn.', 'ARGS');
+  if (convo.running) throw new ClaudeError('Wait for the running turn to finish.', 'BUSY');
+  await undoTurn(dataDir, entry.snap, entry.after);
+  convo.undo.delete(args.turnId);
+  return true;
+});
+
+handle('cc:claude.reset', () => {
+  if (convo.running) throw new ClaudeError('Stop the running turn first.', 'BUSY');
+  Object.assign(convo, { session: null, turns: 0 });
+  convo.undo.clear();
+  return true;
+});
+
+/* ── Settings (SPECS 10) ───────────────────────────────────────────────── */
+
+handle('cc:settings.get', async () => {
+  const { settings } = await loadSettings(userData());
+  const { windowBounds, ...rest } = settings;
+  return { settings: { ...rest, dataDir: dataDir ?? rest.dataDir }, hidden: HIDDEN };
+});
+
+handle('cc:settings.save', async (patch) => {
+  const clean = checkSettingsPatch(patch);
+  if (clean.dataDir && !hasConfig(clean.dataDir)) throw new SettingsError(`There's no config.json in ${clean.dataDir}.`);
+  const next = await saveSettings(userData(), clean);
+  if (clean.dataDir && clean.dataDir !== dataDir) {
+    if (convo.running) convo.running.stop();
+    Object.assign(convo, { session: null, turns: 0 });
+    convo.undo.clear();   // snapshots belong to the old folder
+    dataDir = clean.dataDir;
+    stateRun = null;
+    startWatching();
+  }
+  // Everything that reads settings or the data folder refreshes.
+  win?.webContents.send('cc:changed', ['config.json', 'projects.json']);
+  const { windowBounds, ...rest } = next;
+  return { ...rest, dataDir };
+});
+
+handle('cc:settings.checkClaude', async (args) => {
+  const command = typeof args?.command === 'string' ? args.command : '';
+  checkSettingsPatch({ claude: { command } });
+  const resolved = await resolveCommand(command);
+  if (!resolved) return { found: false };
+  const version = await new Promise((done) => {
+    const cb = (err, out) => done(err ? null : String(out).trim().split(/\r?\n/)[0]);
+    if (resolved.shell) execFile(quoteForCmd(resolved.path), ['"--version"'], { shell: true, windowsHide: true, timeout: 15000 }, cb);
+    else execFile(resolved.path, ['--version'], { windowsHide: true, timeout: 15000 }, cb);
+  });
+  return { found: true, path: resolved.path, via: resolved.via, version };
 });
 
 /* ── Live refresh (SPECS 3.5) ──────────────────────────────────────────── */
