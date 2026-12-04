@@ -1,5 +1,5 @@
-// Project view (SPECS 6.1, 6.4, 6.6): header, notes and the docs viewer.
-// The Gantt and milestones (6.2, 6.3) come in ROADMAP Phase 3.
+// Project view (SPECS 6.1-6.4, 6.6): header, timeline and milestones, notes
+// and the docs viewer.
 
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/dompurify.js';
@@ -7,6 +7,9 @@ import { $, el, plural } from '../dom.js';
 import { dueText, longDate } from '../dates.js';
 import { P, change, findProject, editingDisabled, CONFLICT_MESSAGE } from '../projects.js';
 import { openEditProject } from './project-forms.js';
+import { renderGantt } from '../components/gantt.js';
+import { sortMilestones, milestoneState, PRESET_NAMES, DEFAULT_PRESET } from '../components/gantt-model.js';
+import { confirmModal } from '../components/modal.js';
 import { cc } from '../cc.js';
 
 let currentId = null;
@@ -70,6 +73,195 @@ function paintHeader(p) {
 
 function alertLine(host, message) {
   host.append(el('span', 'inline-error', message));
+}
+
+/* ── Timeline and milestones (SPECS 6.2, 6.3) ─────────────────────────────── */
+
+const presetKey = (id) => `gantt-range:${id}`;
+const presetOf = (id) => {
+  const v = localStorage.getItem(presetKey(id));
+  return PRESET_NAMES.includes(v) ? v : DEFAULT_PRESET;
+};
+
+/** The milestone being edited inline: { id, base, title, start, end, note, error }. */
+let editing = null;
+let listDeferred = false;   // a repaint waits while a text or date field has focus
+
+const shortDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined,
+  { month: 'short', day: 'numeric', ...(iso.slice(0, 4) !== (P.today || '').slice(0, 4) ? { year: 'numeric' } : {}) });
+
+function msDates(m) {
+  return m.start ? `${shortDate(m.start)} – ${shortDate(m.end)}` : shortDate(m.end);
+}
+
+function paintTimeline(p) {
+  const preset = presetOf(p.id);
+  for (const b of document.querySelectorAll('#p-range [data-range]')) b.setAttribute('aria-pressed', String(b.dataset.range === preset));
+  renderGantt($('#p-gantt'), {
+    milestones: p.milestones || [], deadline: p.deadline, today: P.today, preset,
+    onPick: (id) => startEdit(id, { focus: true }),
+  });
+  const form = $('#p-ms-add');
+  for (const c of form.elements) c.disabled = editingDisabled();
+  paintMilestones(p);
+}
+
+function typingIn(host) {
+  const a = document.activeElement;
+  return host.contains(a) && a.tagName === 'INPUT' && (a.type === 'text' || a.type === 'date');
+}
+
+function paintMilestones(p) {
+  const list = $('#p-ms-list');
+  if (typingIn(list)) {
+    listDeferred = true;
+    return;
+  }
+  listDeferred = false;
+  const ms = sortMilestones(p.milestones || []);
+  if (editing && !ms.some((m) => m.id === editing.id)) editing = null;   // deleted elsewhere
+  list.replaceChildren(...ms.map((m) => (editing?.id === m.id ? editRow(p, m) : viewRow(p, m))));
+}
+
+function viewRow(p, m) {
+  const state = milestoneState(m, P.today);
+  const li = el('li', `ms-row ms-${state}`);
+  li.dataset.id = m.id;
+  const tick = el('input');
+  tick.type = 'checkbox';
+  tick.checked = !!m.done;
+  tick.disabled = editingDisabled();
+  tick.setAttribute('aria-label', `${m.done ? 'Untick' : 'Tick'} ${m.title}`);
+  tick.addEventListener('change', () => act(li, () => cc.milestones.setDone({ baseVersion: P.version, id: p.id, milestoneId: m.id, done: tick.checked })));
+  const text = el('div', 'ms-text');
+  text.append(el('span', 'ms-title', m.title));
+  if (m.note) text.append(el('span', 'ms-note', m.note));
+  const when = el('span', 'ms-when', msDates(m));
+  const status = m.done
+    ? el('span', 'pill pill-mute', m.doneAt ? `done ${shortDate(m.doneAt)}` : 'done')
+    : el('span', state === 'overdue' ? 'pill pill-stall' : 'pill pill-accent', dueText(m.end, P.today));
+  const edit = el('button', 'ghost', 'Edit');
+  const del = el('button', 'ghost', 'Delete');
+  edit.type = del.type = 'button';
+  edit.disabled = del.disabled = editingDisabled();
+  edit.addEventListener('click', () => startEdit(m.id, { focus: true }));
+  del.addEventListener('click', async () => {
+    const yes = await confirmModal({ title: 'Delete milestone?', message: `"${m.title}" will be removed from projects.json.`, confirmLabel: 'Delete milestone', danger: true });
+    if (yes) act(li, () => cc.milestones.remove({ baseVersion: P.version, id: p.id, milestoneId: m.id }));
+  });
+  li.append(tick, text, when, status, edit, del);
+  return li;
+}
+
+function editRow(p, m) {
+  const li = el('li', 'ms-row ms-editing');
+  li.dataset.id = m.id;
+  const form = el('form', 'ms-edit');
+  form.autocomplete = 'off';
+  const input = (name, type, label) => {
+    const i = el('input', type === 'date' ? 'input input-date' : 'input');
+    i.type = type;
+    i.name = name;
+    i.value = editing[name] || '';
+    i.setAttribute('aria-label', label);
+    i.spellcheck = false;
+    i.addEventListener('input', () => { editing[name] = i.value; });
+    return i;
+  };
+  const title = input('title', 'text', 'Title');
+  const note = input('note', 'text', 'Note');
+  note.placeholder = 'Note (optional)';
+  const start = el('label', 'ms-date');
+  start.append(el('span', null, 'Start'), input('start', 'date', 'Start (optional)'));
+  const end = el('label', 'ms-date');
+  end.append(el('span', null, 'End'), input('end', 'date', 'End'));
+  const save = el('button', 'btn-primary', 'Save');
+  save.type = 'submit';
+  const cancel = el('button', 'ghost', 'Cancel');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => { editing = null; paintMilestones(findProject(p.id) || p); });
+  const err = el('p', 'inline-error ms-error', editing.error || '');
+  err.hidden = !editing.error;
+  form.append(title, start, end, note, save, cancel, err);
+  form.addEventListener('keydown', (e) => { if (e.key === 'Escape') cancel.click(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const patch = { title: editing.title, start: editing.start || null, end: editing.end, note: editing.note || '' };
+    try {
+      await change(() => cc.milestones.update({ baseVersion: editing.base, id: p.id, milestoneId: m.id, patch }));
+      editing = null;
+    } catch (error) {
+      // Keep the input; a second Save goes against the version just reloaded.
+      if (editing) Object.assign(editing, { base: P.version, error: error.message });
+    }
+    document.activeElement?.blur();
+    const now = findProject(p.id);
+    if (now) paintMilestones(now);
+  });
+  li.append(form);
+  return li;
+}
+
+function startEdit(id, { focus = false } = {}) {
+  const p = findProject(currentId);
+  const m = p?.milestones?.find((x) => x.id === id);
+  if (!m || editingDisabled()) return;
+  if (editing?.id !== id) editing = { id, base: P.version, title: m.title, start: m.start || '', end: m.end, note: m.note || '', error: null };
+  document.activeElement?.blur();
+  paintMilestones(p);
+  const row = $(`#p-ms-list [data-id="${CSS.escape(id)}"]`);
+  if (row) {
+    row.scrollIntoView({ block: 'nearest' });
+    if (focus) row.querySelector('input[name="title"]')?.focus();
+  }
+}
+
+/** Run one milestone write from a list row; errors show in the row. */
+async function act(row, run) {
+  row.classList.add('is-busy');
+  try {
+    await change(run);
+  } catch (err) {
+    row.classList.remove('is-busy');
+    row.append(el('span', 'inline-error', err.message));
+    // A conflict already reloaded; the list repaints from the new version.
+  }
+}
+
+function initTimeline() {
+  for (const b of document.querySelectorAll('#p-range [data-range]')) {
+    b.addEventListener('click', () => {
+      if (!currentId) return;
+      localStorage.setItem(presetKey(currentId), b.dataset.range);
+      const p = findProject(currentId);
+      if (p) paintTimeline(p);
+    });
+  }
+  const list = $('#p-ms-list');
+  list.addEventListener('focusout', (e) => {
+    if (listDeferred && !list.contains(e.relatedTarget)) {
+      const p = findProject(currentId);
+      if (p) setTimeout(() => paintMilestones(findProject(currentId) || p));
+    }
+  });
+
+  const form = $('#p-ms-add');
+  const errLine = form.querySelector('.ms-error');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p = findProject(currentId);
+    if (!p || editingDisabled()) return;
+    const v = (n) => form.elements[n].value;
+    errLine.hidden = true;
+    try {
+      await change(() => cc.milestones.add({ baseVersion: P.version, id: p.id, title: v('title'), start: v('start') || null, end: v('end') }));
+      form.reset();
+      form.elements.title.focus();
+    } catch (err) {
+      errLine.textContent = err.message;
+      errLine.hidden = false;
+    }
+  });
 }
 
 /* ── Notes (saved on blur) ────────────────────────────────────────────────── */
@@ -258,15 +450,21 @@ export async function showProject(id, { fresh = false } = {}) {
     currentId = id;
     docShown = null;
     notesDirty = false;
+    editing = null;
+    $('#p-ms-add').reset();
+    $('#p-ms-add .ms-error').hidden = true;
     $('#p-notes-state').textContent = 'Saved when you click away.';
   }
   if (!p) {
     $('#p-name').textContent = P.data ? 'No such project' : 'Reading…';
     for (const id2 of ['#p-folder', '#p-deadline', '#p-git']) $(id2).replaceChildren();
     $('#p-docs-panel').hidden = true;
+    $('#p-timeline').hidden = true;
     return null;
   }
+  $('#p-timeline').hidden = false;
   paintHeader(p);
+  paintTimeline(p);
   paintNotes(p);
   paintDocs(p);
   if (changedProject || fresh || infoFor !== id) {
@@ -282,6 +480,7 @@ export async function showProject(id, { fresh = false } = {}) {
 
 export function initProjectView() {
   initNotes();
+  initTimeline();
   initDocs();
   $('#p-edit').addEventListener('click', () => {
     const p = findProject(currentId);

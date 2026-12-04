@@ -39,9 +39,9 @@ Done when: a commit in any watched or tracked repo shows up in today's heatmap c
 Done when: Gabriel creates a project without a folder (a paper) and one from a suggestion (Momenta), and a hand edit of projects.json while the app is open appears without a restart and makes a stale form save fail with the conflict message.
 
 ### Phase 3: Milestones and Gantt
-- [ ] Milestone list: add, edit, delete, tick, untick (SPECS 6.3)
-- [ ] components/gantt.js: milestone bars and diamonds, today and deadline lines, range presets (SPECS 6.2)
-- [ ] Done, overdue and upcoming styles in light and dark themes
+- [x] Milestone list: add, edit, delete, tick, untick (SPECS 6.3) (checked in hidden mode: tick and untick, chart click opens the edit row, stale save refused with input kept, add, bad span refused, delete with confirmation)
+- [x] components/gantt.js: milestone bars and diamonds, today and deadline lines, range presets (SPECS 6.2) (layout in gantt-model.js with node tests; 4 milestones and a deadline screenshotted at 1M, 3M and 6M)
+- [x] Done, overdue and upcoming styles in light and dark themes (both themes screenshotted; a tick restyles list and chart in under 0.1 s)
 
 Done when: a paper project with four milestones and a deadline reads correctly at 1M, 3M and 6M, and ticking a milestone moves it to the done style at once.
 

@@ -815,6 +815,7 @@ main {
 .pill-stall { background: var(--stall-soft); color: var(--stall); }
 .pill-hold  { background: var(--hold-soft);  color: var(--hold); }
 .pill-mute  { background: var(--line-soft);  color: var(--ink-dim); }
+.pill-accent { background: var(--accent-soft); color: var(--accent); }
 
 /* ── Table ────────────────────────────────────────────────────────────────── */
 
@@ -881,6 +882,61 @@ td.name { color: var(--ink); font-weight: 500; }
 .setup { max-width: 640px; margin: 48px auto 0; }
 .setup-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .setup-error { color: var(--stall); font-size: 13px; }
+
+/* ── Timeline (SPECS 6.2) ─────────────────────────────────────────────────── */
+
+.gantt-host { width: 100%; overflow: hidden; margin-top: 4px; }
+.gantt { display: block; font-family: var(--sans); }
+.gantt text { font-size: 11px; fill: var(--ink-mid); }
+.g-week { stroke: var(--line-soft); stroke-width: 1; }
+.g-month { stroke: var(--line); stroke-width: 1; }
+.gantt .g-month-label { font-family: var(--mono); font-size: 10px; fill: var(--ink-dim); letter-spacing: 0.04em; }
+.g-axis { stroke: var(--line); }
+.g-hit { fill: transparent; }
+.g-hit.g-alt { fill: var(--panel-quiet); }
+.g-row { cursor: pointer; outline: none; }
+.g-row:hover .g-hit, .g-row:focus-visible .g-hit { fill: var(--accent-soft); }
+.gantt .g-label { font-size: 12.5px; fill: var(--ink); }
+.gantt .g-edge-label { font-size: 10.5px; fill: var(--ink-dim); font-family: var(--mono); }
+.gantt .g-empty { fill: var(--ink-dim); }
+.g-upcoming .g-mark { fill: var(--accent); }
+.g-overdue .g-mark { fill: var(--stall); }
+.g-overdue .g-label { fill: var(--stall); }
+.g-done .g-mark { fill: var(--ink-dim); opacity: 0.45; }
+.gantt .g-done .g-label { fill: var(--ink-dim); text-decoration: line-through; }
+.g-today { stroke: var(--accent); stroke-width: 1.5; }
+.gantt .g-today-label { fill: var(--accent); font-family: var(--mono); font-size: 10px; font-weight: 600; }
+.g-deadline { stroke: var(--stall); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.g-deadline-mark { fill: var(--stall); }
+.gantt .g-deadline-label { fill: var(--stall); font-family: var(--mono); font-size: 10px; font-weight: 600; }
+
+/* ── Milestones (SPECS 6.3) ───────────────────────────────────────────────── */
+
+.ms-list { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line-soft); }
+.ms-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 4px; border-bottom: 1px solid var(--line-soft); font-size: 13.5px;
+}
+.ms-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; cursor: pointer; }
+.ms-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ms-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-note { font-size: 12px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-when { font-family: var(--mono); font-size: 11.5px; color: var(--ink-mid); white-space: nowrap; }
+.ms-done .ms-title { color: var(--ink-dim); text-decoration: line-through; }
+.ms-overdue .ms-title { color: var(--stall); }
+.ms-row.is-busy { opacity: 0.6; pointer-events: none; }
+.ms-row .inline-error { flex-basis: 100%; }
+.ms-row:has(.inline-error) { flex-wrap: wrap; }
+.ms-editing { background: var(--panel-quiet); }
+.ms-edit, .ms-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.ms-add { margin-top: 12px; }
+.ms-edit .input[name="title"], .ms-add .input[name="title"] { flex: 1 1 200px; }
+.ms-edit .input[name="note"] { flex: 1 1 100%; order: 5; }
+.ms-edit .btn-primary, .ms-edit .ghost { order: 6; }
+.ms-add .btn-primary, .ms-edit .btn-primary { align-self: stretch; padding: 0 18px; }
+.ms-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-dim); }
+.ms-date .input-date { width: 150px; }
+.ms-error { flex-basis: 100%; margin: 0; order: 7; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
