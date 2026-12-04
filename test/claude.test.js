@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tempDir } from './helpers/repo.js';
+import {
+  resolveCommand, buildArgs, buildStdin, runTurn, parseResult, quoteForCmd, IN_APP_PROMPT, ALLOWED_TOOLS,
+} from '../lib/claude.js';
+
+const FAKE = fileURLToPath(new URL('./helpers/fake-claude.mjs', import.meta.url));
+const NODE = { path: process.execPath, shell: false, prefixArgs: [FAKE] };
+const log = (dir) => readFileSync(join(dir, 'fake-claude.log.json'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+
+/* ── Resolution ─────────────────────────────────────────────────────────── */
+
+test('resolve: first .exe or .cmd from where; extensionless scripts skipped', async () => {
+  const where = async () => ['C:\\npm\\claude', 'C:\\bin\\claude.exe', 'C:\\npm\\claude.cmd'];
+  assert.deepEqual(await resolveCommand('claude', { where }), { path: 'C:\\bin\\claude.exe', shell: false, via: 'C:\\bin\\claude.exe' });
+  assert.equal(await resolveCommand('claude', { where: async () => ['C:\\npm\\claude'] }), null);
+  assert.equal(await resolveCommand('claude', { where: async () => [] }), null);
+  assert.equal(await resolveCommand('  '), null);
+});
+
+test('resolve: the npm shim runs its claude.exe without a shell; other .cmd files need one', async () => {
+  const shim = 'C:\\npm\\claude.cmd';
+  const exe = join('C:\\npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
+  const shimText = '@ECHO off\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n';
+  const opts = (text, has = true) => ({ where: async () => ['C:\\npm\\claude', shim], exists: (p) => has && p === exe, readText: () => text });
+  assert.deepEqual(await resolveCommand('claude', opts(shimText)), { path: exe, shell: false, via: shim });
+  assert.deepEqual(await resolveCommand('claude', opts('@echo off\r\nnode other.js %*')), { path: shim, shell: true, via: shim });
+  assert.deepEqual(await resolveCommand('claude', opts(shimText, false)), { path: shim, shell: true, via: shim });
+});
+
+test('resolve: a full path is used as given', async () => {
+  const exists = (p) => p === 'D:/tools/claude.exe';
+  assert.deepEqual(await resolveCommand('D:/tools/claude', { exists }), { path: 'D:/tools/claude.exe', shell: false, via: 'D:/tools/claude.exe' });
+  assert.equal(await resolveCommand('D:/tools/missing.exe', { exists }), null);
+});
+
+/* ── Arguments and stdin ──────────────────────────────────────────────────── */
+
+test('arguments: locked tools, dontAsk, allowed edits, the in-app prompt, --resume later', () => {
+  const first = buildArgs();
+  assert.deepEqual(first.slice(0, 9), ['-p', '--output-format', 'json', '--tools', 'Read,Edit', '--permission-mode', 'dontAsk', '--allowedTools', ALLOWED_TOOLS]);
+  assert.equal(ALLOWED_TOOLS, 'Read,Edit(./config.json),Edit(./projects.json)');
+  assert.deepEqual(first.slice(9), ['--append-system-prompt', IN_APP_PROMPT]);
+  assert.deepEqual(buildArgs({ resume: 'abc-123' }).slice(-2), ['--resume', 'abc-123']);
+  assert.throws(() => buildArgs({ resume: 'x; rm -rf' }), /session/);
+});
+
+test('stdin: /cc and the state on the first turn, text only afterwards', () => {
+  assert.equal(buildStdin({ text: 'hi', first: true, useCc: true, state: { a: 1 } }), '/cc hi\n\n<state>{"a":1}</state>');
+  assert.equal(buildStdin({ text: 'hi', first: true, useCc: false, state: {} }), 'hi\n\n<state>{}</state>');
+  assert.equal(buildStdin({ text: 'yes', first: false, useCc: true, state: {} }), 'yes');
+});
+
+test('the shell fallback quotes app strings and refuses anything cmd would interpret', () => {
+  assert.equal(quoteForCmd('Edit(./config.json)'), '"Edit(./config.json)"');
+  for (const a of buildArgs({ resume: 'abc' })) assert.doesNotThrow(() => quoteForCmd(a), a);
+  assert.throws(() => quoteForCmd('100%'), /shell fallback/);
+  assert.throws(() => quoteForCmd('a"b'), /shell fallback/);
+});
+
+/* ── Turns against the fake CLI ─────────────────────────────────────────── */
+
+const turn = (dir, text, extra = {}) => runTurn({
+  resolved: NODE, cwd: dir, args: buildArgs(extra), stdin: buildStdin({ text, first: !extra.resume, useCc: true, state: { ok: true } }), timeoutMs: extra.timeoutMs ?? 20000,
+});
+
+test('a turn: user text on stdin only, reply and session parsed, --resume next turn', async (t) => {
+  const dir = await tempDir(t);
+  const nasty = 'hello" & del /q * %PATH% | rm -rf /';
+  const r1 = parseResult(await turn(dir, nasty).done);
+  assert.deepEqual([r1.ok, r1.sessionId, r1.cost], [true, 'fake-session-1', 0.0123]);
+  assert.match(r1.text, /You said: \/cc hello/);
+  const [call] = log(dir);
+  assert.ok(!call.argv.some((a) => a.includes('hello')), 'user text never in argv');
+  assert.match(call.stdin, /<state>\{"ok":true\}<\/state>$/);
+  const r2 = parseResult(await turn(dir, 'second', { resume: r1.sessionId }).done);
+  assert.equal(r2.ok, true);
+  assert.deepEqual(log(dir)[1].argv.slice(-2), ['--resume', 'fake-session-1']);
+  assert.equal(log(dir)[1].stdin, 'second');
+});
+
+test('failures: non-zero exit shows the last 20 stderr lines; is_error shows the result', async (t) => {
+  const dir = await tempDir(t);
+  const fail = parseResult(await turn(dir, 'FAIL').done);
+  assert.equal(fail.ok, false);
+  assert.equal(fail.text.split('\n').length, 20);
+  assert.match(fail.text, /^err line 6\n[\s\S]*err line 25$/);
+  const isErr = parseResult(await turn(dir, 'IS_ERROR').done);
+  assert.deepEqual([isErr.ok, isErr.text], [false, 'Something went wrong on the CLI side.']);
+});
+
+test('timeout and Stop kill the process tree', async (t) => {
+  const dir = await tempDir(t);
+  const started = Date.now();
+  const timedOut = await turn(dir, 'HANG', { timeoutMs: 800 }).done;
+  assert.equal(timedOut.reason, 'timeout');
+  assert.ok(Date.now() - started < 10000);
+  assert.match(parseResult(timedOut, { timeoutSec: 1 }).text, /Timed out after 1 s/);
+  const run = turn(dir, 'HANG');
+  setTimeout(run.stop, 500);
+  const stopped = await run.done;
+  assert.equal(stopped.reason, 'stopped');
+  assert.match(parseResult(stopped).text, /^Stopped/);
+});
+
+test('the .cmd shell fallback runs with quoted arguments', async (t) => {
+  const dir = await tempDir(t);
+  const cmd = join(dir, 'fake claude.cmd');
+  writeFileSync(cmd, `@echo off\r\n"${process.execPath}" "${FAKE}" %*\r\n`);
+  const r = parseResult(await runTurn({ resolved: { path: cmd, shell: true }, cwd: dir, args: buildArgs(), stdin: 'via cmd', timeoutMs: 20000 }).done);
+  assert.equal(r.ok, true, r.text);
+  assert.deepEqual(log(dir)[0].argv.slice(-2), ['--append-system-prompt', IN_APP_PROMPT], 'the prompt arrives as one argument');
+});
