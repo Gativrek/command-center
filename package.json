@@ -11,7 +11,7 @@
     "start": "electron .",
     "dist": "electron-builder --win nsis",
     "state": "node cli.js",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   },
   "engines": {
     "node": ">=20"
