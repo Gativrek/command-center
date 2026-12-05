@@ -178,8 +178,8 @@ button { font: inherit; }
    follows the local clock (dawn, day, dusk, night with stars). */
 .sky {
   position: absolute;
-  left: 0; right: 0; top: 16px;
-  height: 72px;
+  left: 0; right: 0; top: 0;   /* from the window's top edge, so no strip sits above it */
+  height: 88px;
   pointer-events: none;
   overflow: hidden;
   opacity: var(--sky-opacity);
@@ -190,6 +190,7 @@ button { font: inherit; }
 .sky.day   { background: linear-gradient(rgb(159 193 238 / 0.35), transparent); }
 .sky.dusk  { background: linear-gradient(rgb(196 132 150 / 0.45), transparent); }
 .sky.night { background: linear-gradient(#0b1424, rgb(11 20 36 / 0)); }
+.star, .sat { margin-top: 16px; }   /* keep them where they flew before */
 .star { position: absolute; width: 2px; height: 2px; background: #dfe7f2; }
 .sky:not(.night) .star { display: none; }
 .sat { position: absolute; left: -240px; display: flex; align-items: center; gap: 6px; color: var(--ink); animation: fly 60s linear infinite; }
