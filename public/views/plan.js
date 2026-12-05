@@ -2,8 +2,9 @@
 // workload strip, and the month calendar. Main builds the data
 // (lib/overview.js); this fetches and draws it whenever projects reload.
 
-import { $, el, plural } from '../dom.js';
-import { dueText } from '../dates.js';
+import { $, el } from '../dom.js';
+import { dueText, daysBetween, longDate } from '../dates.js';
+import { hueClass } from '../projects.js';
 import { overviewRange, addDays, PRESETS } from '../components/gantt-model.js';
 import { renderOverviewTimeline } from '../components/overview-timeline.js';
 import { renderCalendar } from '../components/calendar.js';
@@ -28,29 +29,35 @@ const plainText = (md) => md.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*
 /* ── Next steps ─────────────────────────────────────────────────────────── */
 
 function card(c, today) {
-  const a = el('a', `next-card${c.overdueSince ? ' is-overdue' : ''}`);
+  const a = el('a', `next-card ${hueClass(c.id)}${c.overdueSince ? ' is-overdue' : ''}`);
   a.href = `#/p/${c.id}`;
-  a.append(el('h3', 'next-name', c.name));
+  const head = el('div', 'next-head');
+  const name = el('h3', 'next-name');
+  const sq = el('span', 'psq');
+  sq.setAttribute('aria-hidden', 'true');
+  name.append(sq, c.name);
+  head.append(name);
+  if (c.deadline) {
+    const d = daysBetween(today, c.deadline);
+    const left = el('span', `next-left${d < 0 ? ' is-overdue' : ''}`, d < 0 ? `${-d} d over` : `${d} d`);
+    left.title = `Deadline ${longDate(c.deadline)}, ${dueText(c.deadline, today)}`;
+    head.append(left);
+  }
+  a.append(head);
   if (c.milestone) {
     const line = el('p', 'next-line');
-    const pillClass = c.milestone.state === 'overdue' ? 'pill pill-stall' : 'pill pill-accent';
-    line.append(el('span', 'next-key', 'Next'), el('span', 'next-text', c.milestone.title), el('span', pillClass, dueText(c.milestone.end, today)));
+    line.append(el('span', 'next-text', c.milestone.title),
+      el('span', c.milestone.state === 'overdue' ? 'next-due is-overdue' : 'next-due', dueText(c.milestone.end, today)));
     a.append(line);
   }
   if (c.roadmapItem) {
     const r = c.roadmapItem;
     const line = el('p', 'next-line');
-    line.append(el('span', 'next-key', 'Roadmap'), el('span', 'next-text', plainText(r.text)), el('span', 'pill pill-mute', `${r.checked}/${r.total}`));
+    line.append(el('span', 'next-text', `${r.phase}: ${plainText(r.text)}`), el('span', 'next-due', `${r.checked}/${r.total}`));
     line.title = `${r.phase}: ${plainText(r.text)}`;
     a.append(line);
   }
-  if (c.deadline) {
-    const line = el('p', 'next-line');
-    const due = dueText(c.deadline, today);
-    line.append(el('span', 'next-key', 'Deadline'), el('span', 'next-text', new Date(`${c.deadline}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })),
-      el('span', due.startsWith('overdue') ? 'pill pill-stall' : 'pill pill-mute', due));
-    a.append(line);
-  }
+  if (!c.milestone && !c.roadmapItem) a.append(el('p', 'next-line next-none', 'No milestones yet'));
   return a;
 }
 
@@ -72,9 +79,8 @@ function paintNext() {
   const total = cards.length + nothing.length;
   // No projects: this panel stands in for Next steps, Timeline and Calendar (SPECS 4).
   $('#next-title').textContent = total ? 'Next steps' : 'No projects yet';
-  $('#next-sub').textContent = total
-    ? `${cards.length} of ${total} ${plural(total, 'project')} with something next. Overdue first, then by the nearest date.`
-    : `Create one with + New project${$('#suggestions').hidden ? '' : ', or add a suggested folder above'}.`;
+  $('#next-sub').hidden = !!total;
+  $('#next-sub').textContent = total ? '' : `Create one with + New project${$('#suggestions').hidden ? '' : ', or add a suggested folder above'}.`;
 }
 
 /* ── Timeline and workload ─────────────────────────────────────────────── */

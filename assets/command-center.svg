@@ -1,36 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 28 28" width="256" height="256">
   <title>Command Center</title>
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1b262d"/>
-      <stop offset="1" stop-color="#0e1418"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#4fc3d4" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#4fc3d4" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-
-  <!-- tile -->
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#tile)"/>
-  <rect x="9.5" y="9.5" width="237" height="237" rx="50.5" fill="none" stroke="#2a3a44" stroke-width="3"/>
-
-  <!-- soft glow behind the signal -->
-  <circle cx="128" cy="128" r="84" fill="url(#glow)"/>
-
-  <!-- outer scope ring, with an accent arc: the "sweep" -->
-  <circle cx="128" cy="128" r="78" fill="none" stroke="#4fc3d4" stroke-width="6" opacity="0.22"/>
-  <path d="M128 50 A78 78 0 0 1 206 128" fill="none" stroke="#4fc3d4" stroke-width="10" stroke-linecap="round"/>
-
-  <!-- cardinal ticks -->
-  <g stroke="#4fc3d4" stroke-width="6" stroke-linecap="round" opacity="0.55">
-    <line x1="128" y1="30" x2="128" y2="40"/>
-    <line x1="226" y1="128" x2="216" y2="128"/>
-    <line x1="128" y1="226" x2="128" y2="216"/>
-    <line x1="30" y1="128" x2="40" y2="128"/>
-  </g>
-
-  <!-- inner ring + signal dot (same mark as the page header) -->
-  <circle cx="128" cy="128" r="44" fill="none" stroke="#4fc3d4" stroke-width="12" opacity="0.5"/>
-  <circle cx="128" cy="128" r="22" fill="#4fc3d4"/>
+  <!-- The G-orbit mark: a graphite G with a satellite on an inclined orbit.
+       Tile in the app's panel colour with the graphite rule as its edge. -->
+  <rect x="-2.6" y="-2.6" width="27.2" height="27.2" rx="5" fill="#eef1ef" stroke="#262b2f" stroke-width="0.45"/>
+  <path d="M16.4 6.5A7 7 0 1 0 17.6 13.4V11H12.5" fill="none" stroke="#262b2f" stroke-width="1.6"/>
+  <ellipse cx="11" cy="11" rx="10.2" ry="3.4" transform="rotate(-25 11 11)" fill="none" stroke="#1f5aa6"/>
+  <circle cx="20.2" cy="6.7" r="1.6" fill="#1f5aa6"/>
 </svg>

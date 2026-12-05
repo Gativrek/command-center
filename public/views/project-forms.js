@@ -2,7 +2,19 @@
 
 import { el, toast } from '../dom.js';
 import { openModal, confirmModal, field, textInput, dateInput, folderInput } from '../components/modal.js';
-import { P, change } from '../projects.js';
+import { P, change, allProjects } from '../projects.js';
+
+/** Mirrors lib/projects.js slugify: "Ação Física 2027!" → "acao-fisica-2027". */
+function slugify(name) {
+  const slug = String(name)
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/, '');
+  return slug || 'project';
+}
 import { cc } from '../cc.js';
 
 /** Open the New project dialog, optionally prefilled from a suggestion. */
@@ -12,11 +24,28 @@ export function openNewProject({ name = '', folder = null } = {}) {
   const folderIn = folderInput(folder, { title: 'Choose the project folder' });
   const deadlineIn = dateInput('');
 
+  // The id the main process will give it (lib/projects.js slugify + uniqueId).
+  const idLine = el('span', 'field-hint');
+  const idCode = el('code');
+  idLine.append('Id: ', idCode, ', fixed once created');
+  const paintId = () => {
+    const taken = new Set(allProjects().map((p) => p.id));
+    const slug = slugify(nameIn.value);
+    let id = slug;
+    for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
+    idCode.textContent = id;
+    idLine.hidden = !nameIn.value.trim();
+  };
+  nameIn.addEventListener('input', paintId);
+  paintId();
+  const nameField = field('Name', nameIn);
+  nameField.append(idLine);
+
   const body = el('div', 'modal-body');
   body.append(
-    field('Name', nameIn),
-    field('Folder', folderIn.node, 'Optional. A paper kept elsewhere needs none.'),
-    field('Deadline', deadlineIn, 'Optional.'),
+    nameField,
+    field('Folder', folderIn.node, 'Optional. Without one, the project has no git data.'),
+    field('Deadline', deadlineIn, 'Optional. Sets the countdown.'),
   );
 
   const api = openModal({

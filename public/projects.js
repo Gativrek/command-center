@@ -40,6 +40,12 @@ export const archivedProjects = () => allProjects().filter((p) => p.archived);
 export const findProject = (id) => allProjects().find((p) => p.id === id) || null;
 export const editingDisabled = () => !!P.invalid || !P.data;
 
+/** The project's named hue (SPECS 4): fixed by its place in projects.json, six hues in turn. */
+export const hueClass = (id) => {
+  const i = allProjects().findIndex((p) => p.id === id);
+  return `hue-${(i < 0 ? 0 : i) % 6}`;
+};
+
 /**
  * Run a change. On success the projects reload. On a conflict they reload
  * too, and the error carries the SPECS message and code CONFLICT, so the

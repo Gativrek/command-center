@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os';
 import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
-import { buildState } from './lib/derive.js';
+import { buildState, mapLimit, CONCURRENCY } from './lib/derive.js';
+import { sinceLine } from './lib/since.js';
 import { readProject, git as runGit } from './lib/git.js';
 import {
   validate, emptyProjects, createProject, updateProject, deleteProject, ignoreFolder, projectDot, suggestions,
@@ -32,6 +33,7 @@ import {
 import {
   resolveCommand, buildArgs, inAppPrompt, buildStdin, runTurn, parseResult, snapshot, checkTurn, undoTurn, quoteForCmd, ClaudeError,
 } from './lib/claude.js';
+import { listArtwork, artworkFile } from './lib/artwork.js';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 
@@ -39,7 +41,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(HERE, 'public');
 const APP_ORIGIN = 'app://cc';
 
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:";
+// art: serves images from the artwork folder the owner picks (read-only, images only).
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: art:";
 
 // Vendor files the renderer may load (SPECS 2.2). Nothing else from
 // node_modules is reachable.
@@ -57,6 +60,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 // Development aid: CC_HIDDEN=1 (unpackaged only) runs without ever showing a
@@ -71,6 +75,7 @@ app.setAppUserModelId('io.github.gativrek.commandcenter');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'art', privileges: { standard: true, secure: true } },
 ]);
 
 let win = null;
@@ -111,6 +116,22 @@ async function serveApp(request) {
   }
 }
 
+/* ── art:// ─────────────────────────────────────────────────────────────
+   The artwork folder's own images, read-only (SPECS 4.1). art://img/<name>. */
+
+async function serveArt(request) {
+  const url = new URL(request.url);
+  if (url.host !== 'img' || request.method !== 'GET') return new Response('Not found', { status: 404 });
+  const { settings } = await loadSettings(userData());
+  const file = artworkFile(settings.artworkDir, url.pathname);
+  if (!file) return new Response('Not found', { status: 404 });
+  try {
+    return new Response(await readFile(file.path), { headers: { 'content-type': file.type, 'cache-control': 'no-store' } });
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+}
+
 /* ── Window ────────────────────────────────────────────────────────────── */
 
 const DEFAULT_SIZE = { width: 1280, height: 880 };
@@ -133,7 +154,7 @@ async function createWindow() {
     show: false,
     title: 'Command Center',
     icon: join(HERE, 'assets/command-center.ico'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e1418' : '#eceff2',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#14181a' : '#e7ebe9',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(HERE, 'preload.cjs'),
@@ -243,9 +264,55 @@ async function readConfig() {
 // view and the heatmap both need it on each refresh, and git is the slow part.
 let stateRun = null;
 function sharedState() {
-  stateRun ||= readConfig().then(({ data }) => buildState(data)).finally(() => { stateRun = null; });
+  stateRun ||= readConfig().then(({ data }) => buildState(data)).then(withShipDates).finally(() => { stateRun = null; });
   return stateRun;
 }
+
+// Ship dates for the shelf (SPECS 5.6). Git can't say when something shipped,
+// so the app notes the day a Last mile title turns up published. Kept in
+// userData/cache; without that file the shelf simply shows no dates.
+const shelfHistoryPath = () => join(userData(), 'cache', 'shelf-history.json');
+async function withShipDates(state) {
+  const history = await read(shelfHistoryPath()).then((r) => r.data || {}, () => ({}));
+  const shipped = { ...(history.shipped || {}) };
+  const before = new Set(history.lastMile || []);
+  const today = localToday();
+  for (const book of state.proof.shelf) if (before.has(book.name) && !shipped[book.name]) shipped[book.name] = today;
+  const lastMile = state.lastMile.map((m) => m.title);
+  if (JSON.stringify({ lastMile, shipped }) !== JSON.stringify({ lastMile: history.lastMile || [], shipped: history.shipped || {} })) {
+    try {
+      await mkdir(dirname(shelfHistoryPath()), { recursive: true });
+      await writeAtomic(shelfHistoryPath(), Buffer.from(JSON.stringify({ lastMile, shipped }), 'utf8'));
+    } catch { /* the cache is optional */ }
+  }
+  for (const book of state.proof.shelf) book.shippedOn = shipped[book.name] || null;
+  return state;
+}
+
+// Since you were last here (SPECS 8.7). previousSeen is read once at start,
+// before this launch is recorded; the line is worked out once per launch.
+let previousSeen = null;
+let sinceRun = null;
+async function computeSince() {
+  if (!previousSeen) return { line: null };
+  const state = await sharedState();
+  const list = [...state.repos, ...state.watched].filter((r) => r.git?.isRepo);
+  const repos = await mapLimit(list, CONCURRENCY, async (r) => ({
+    name: r.name,
+    commits: Number(await runGit(r.git.path, ['rev-list', '--count', `--since=${previousSeen}`, 'HEAD'])) || 0,
+  }));
+  const seenDay = localToday(new Date(previousSeen));
+  const ticks = [];
+  const { data } = await readProjects().catch(() => ({ data: null }));
+  for (const p of data?.projects || []) {
+    if (p.archived || !p.folder || !p.roadmap) continue;
+    const roadmap = await roadmapFor(p).catch(() => null);
+    const count = (roadmap?.phases || []).flatMap((ph) => ph.items).filter((i) => i.checked && i.date && i.date > seenDay).length;
+    ticks.push({ project: p.name, count });
+  }
+  return { line: sinceLine(previousSeen, { repos, ticks }) };
+}
+handle('cc:since.get', () => (sinceRun ||= computeSince().catch(() => ({ line: null }))));
 
 handle('cc:state.get', () => sharedState());
 
@@ -373,7 +440,13 @@ handle('cc:project.info', async (id) => {
   const folderExists = existsSync(p.folder);
   if (!folderExists) return { folder: p.folder, folderExists, git: null, docs: [], mdFiles: [] };
   const [git, docs] = await Promise.all([readProject(dirname(p.folder), basename(p.folder)), listDocs(p.folder)]);
-  return { folder: p.folder, folderExists, git: git.isRepo ? git : null, docs, mdFiles: listRootMarkdown(p.folder) };
+  // The last five commits, for the Revisions block (SPECS 6.1).
+  const log = git.isRepo ? await runGit(p.folder, ['log', '-5', '--format=%h%x1f%as%x1f%s']) : null;
+  const revisions = (log || '').split(/\r?\n/).filter(Boolean).map((line) => {
+    const [hash, date, subject] = line.split('\x1f');
+    return { hash, date, subject: subject || '' };
+  });
+  return { folder: p.folder, folderExists, git: git.isRepo ? git : null, docs, mdFiles: listRootMarkdown(p.folder), revisions };
 });
 
 // Roadmap phases with tick dates (SPECS 6.2, 6.5, 7). The history cache lives
@@ -381,9 +454,8 @@ handle('cc:project.info', async (id) => {
 const roadmapCachePath = () => join(userData(), 'cache', 'roadmap-history.json');
 let roadmapQueue = Promise.resolve();
 
-handle('cc:roadmap.get', (id) => {
+function roadmapFor(p) {
   const run = roadmapQueue.then(async () => {
-    const p = await projectById(id);
     const cache = await read(roadmapCachePath()).then((r) => r.data || {}, () => ({}));
     const { cache: next, ...roadmap } = await loadRoadmap(p.folder, p.roadmap, { cache });
     if (next !== cache) {
@@ -396,8 +468,9 @@ handle('cc:roadmap.get', (id) => {
   });
   roadmapQueue = run.catch(() => {});
   return run;
-});
+}
 
+handle('cc:roadmap.get', async (id) => roadmapFor(await projectById(id)));
 // Overview (SPECS 8). Roadmaps are parsed only (no tick history); git is asked
 // for the latest commit only of projects whose card has no date.
 async function overviewProjects() {
@@ -626,6 +699,17 @@ handle('cc:settings.save', async (patch) => {
   return { ...rest, dataDir };
 });
 
+handle('cc:art.list', async () => {
+  const { settings } = await loadSettings(userData());
+  return { ...(await listArtwork(settings.artworkDir)), minutes: settings.artworkMinutes };
+});
+
+handle('cc:art.openFolder', async () => {
+  const { settings } = await loadSettings(userData());
+  if (settings.artworkDir && existsSync(settings.artworkDir)) await shell.openPath(settings.artworkDir);
+  return null;
+});
+
 handle('cc:settings.checkClaude', async (args) => {
   const command = typeof args?.command === 'string' ? args.command : '';
   checkSettingsPatch({ claude: { command } });
@@ -669,6 +753,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     protocol.handle('app', serveApp);
+    protocol.handle('art', serveArt);
 
     if (HIDDEN && process.env.CC_DATA_DIR) {
       // Automated checks run against a throwaway data folder (SPECS 3.1).
@@ -679,6 +764,13 @@ if (!app.requestSingleInstanceLock()) {
       dataDir = setupInfo.dataDir;
     }
     startWatching();
+
+    // Remember the previous launch for the since line, then record this one.
+    if (!HIDDEN) {
+      const { settings } = await loadSettings(userData());
+      previousSeen = settings.lastSeen || null;
+      saveSettings(userData(), { lastSeen: new Date().toISOString() }).catch(() => {});
+    }
 
     await createWindow();
   });

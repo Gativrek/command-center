@@ -6,7 +6,8 @@ import DOMPurify from '/vendor/dompurify.js';
 import { $, el, plural } from '../dom.js';
 import { markdownToNode } from '../markdown.js';
 import { dueText, longDate } from '../dates.js';
-import { P, change, findProject, editingDisabled, CONFLICT_MESSAGE } from '../projects.js';
+import { P, change, findProject, editingDisabled, hueClass, CONFLICT_MESSAGE } from '../projects.js';
+import { initial } from '../components/lastmile.js';
 import { openEditProject } from './project-forms.js';
 import { renderGantt } from '../components/gantt.js';
 import { sortMilestones, milestoneState, PRESET_NAMES, DEFAULT_PRESET } from '../components/gantt-model.js';
@@ -28,51 +29,98 @@ function daysAgo(iso) {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
 }
 
+const BRANCH_ICON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="3" cy="2.5" r="1.5" fill="none" stroke="currentColor"/><circle cx="3" cy="9.5" r="1.5" fill="none" stroke="currentColor"/><circle cx="9" cy="4" r="1.5" fill="none" stroke="currentColor"/><path d="M3 4v4M9 5.5c0 2-6 1.5-6 2.5" fill="none" stroke="currentColor"/></svg>';
+const EXT_ICON = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 1.5h5v5M8.5 1.5 1.5 8.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+
+/** A browsable https address for a git remote, or null. */
+export function remoteWebUrl(remote) {
+  if (!remote) return null;
+  const ssh = remote.match(/^git@([^:]+):(.+?)(\.git)?$/);
+  if (ssh) return `https://${ssh[1]}/${ssh[2]}`;
+  const https = remote.match(/^https:\/\/(?:[^@/]+@)?([^/]+\/.+?)(\.git)?$/);
+  return https ? `https://${https[1]}` : null;
+}
+
+function fact(dl, label, value, cls) {
+  const dd = el('dd', cls);
+  if (value instanceof Node) dd.append(value);
+  else dd.textContent = value;
+  dl.append(el('dt', null, label), dd);
+}
+
+function iconText(svg, text) {
+  const s = el('span', 'icon-text');
+  s.innerHTML = svg;   // static icon markup
+  s.append(text);
+  return s;
+}
+
 function paintHeader(p) {
-  $('#p-name').textContent = p.name;
+  if (currentId !== p.id) return;
+  $('#view-title').textContent = p.name;
+  const badge = $('#view-badge');
+  badge.className = `view-badge ${hueClass(p.id)}`;
+  badge.textContent = initial(p.name);
+  badge.hidden = false;
+  const sub = $('#view-sub');
+  sub.textContent = p.folder || 'No folder';
+  sub.hidden = false;
+  $('#view-actions').hidden = false;
   $('#p-archived').hidden = !p.archived;
   $('#p-edit').disabled = editingDisabled();
+  const gone = info && infoFor === p.id && p.folder && !info.folderExists;
+  $('#p-open').hidden = !p.folder || !!gone;
 
-  const folder = $('#p-folder');
-  folder.replaceChildren();
-  if (!p.folder) {
-    folder.append(el('span', 'muted', 'No folder'));
-  } else {
-    folder.append(el('code', null, p.folder));
-    if (info && infoFor === p.id && !info.folderExists) {
-      folder.append(el('span', 'pill pill-hold', 'Folder not found'));
+  const dl = $('#p-facts');
+  dl.replaceChildren();
+  const known = info && infoFor === p.id;
+  const g = known ? info.git : null;
+  if (gone) fact(dl, 'Folder', 'Not found. Use Edit to point it at the right folder.', 'is-stall');
+  if (!p.folder) fact(dl, 'Git', 'No folder', 'is-missing');
+  else if (!known) fact(dl, 'Git', 'Reading…', 'is-missing');
+  else if (!g) fact(dl, 'Git', info.folderExists ? 'Not a git repo' : '—', 'is-missing');
+  else {
+    fact(dl, 'Branch', iconText(BRANCH_ICON, g.branch || 'Detached'));
+    const status = [];
+    if (g.ahead) status.push(`${g.ahead} not pushed`);
+    if (g.behind) status.push(`${g.behind} behind`);
+    if (g.hasUncommitted) status.push('uncommitted changes');
+    fact(dl, 'Status', status.length ? status.join(', ') : 'Nothing to commit or push');
+    const web = remoteWebUrl(g.remoteUrl);
+    if (web) {
+      const a = el('a', 'ext', web.replace(/^https:\/\//, ''));
+      a.href = web;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      a.insertAdjacentHTML('beforeend', EXT_ICON);
+      fact(dl, 'Remote', a);
     } else {
-      const open = el('button', 'ghost', 'Open folder');
-      open.type = 'button';
-      open.addEventListener('click', () => cc.project.openFolder(p.id).catch((e) => alertLine(folder, e.message)));
-      folder.append(open);
+      fact(dl, 'Remote', g.remoteUrl || 'None', g.remoteUrl ? null : 'is-missing');
     }
+    fact(dl, 'Commits', String(g.totalCommits ?? '—'));
+    const d = daysAgo(g.lastCommit);
+    fact(dl, 'Last commit', d == null ? 'None' : d === 0 ? 'Today' : `${d} ${plural(d, 'day')} ago`);
   }
-
-  const deadline = $('#p-deadline');
-  deadline.replaceChildren();
-  if (!p.deadline) deadline.append(el('span', 'muted', 'None'));
+  if (!p.deadline) fact(dl, 'Deadline', 'None', 'is-missing');
   else {
     const due = dueText(p.deadline, P.today);
-    deadline.append(el('span', null, longDate(p.deadline)), el('span', due.startsWith('overdue') ? 'pill pill-stall' : 'pill pill-mute', due));
+    fact(dl, 'Deadline', `${longDate(p.deadline)}, ${due}`, due.startsWith('overdue') ? 'is-stall' : null);
   }
 
-  const git = $('#p-git');
-  git.replaceChildren();
-  const g = infoFor === p.id ? info?.git : null;
-  if (!p.folder) git.append(el('span', 'muted', '—'));
-  else if (!info || infoFor !== p.id) git.append(el('span', 'muted', 'reading…'));
-  else if (!g) git.append(el('span', 'muted', info.folderExists ? 'Not a git repo' : '—'));
-  else {
-    const d = daysAgo(g.lastCommit);
-    const parts = [
-      g.branch ? `on ${g.branch}` : 'detached',
-      d == null ? 'no commits' : d === 0 ? 'last commit today' : `last commit ${d} ${plural(d, 'day')} ago`,
-    ];
-    if (g.ahead) parts.push(`${g.ahead} not pushed`);
-    if (g.hasUncommitted) parts.push('uncommitted changes');
-    git.append(el('span', null, parts.join(' · ')));
-  }
+  const revs = known ? info.revisions || [] : [];
+  $('#p-revs').hidden = !revs.length;
+  $('#p-revs-body').replaceChildren(...revs.map((r) => {
+    const tr = el('tr');
+    tr.append(el('td', 'rev-hash', r.hash), el('td', 'rev-date', shortDate(r.date)), el('td', 'rev-msg', r.subject));
+    return tr;
+  }));
+}
+
+/** The bar shows project details only on a project page. */
+export function clearProjectHeader() {
+  $('#view-badge').hidden = true;
+  $('#view-sub').hidden = true;
+  $('#view-actions').hidden = true;
 }
 
 function alertLine(host, message) {
@@ -127,6 +175,7 @@ function paintMilestones(p) {
   const ms = sortMilestones(p.milestones || []);
   if (editing && !ms.some((m) => m.id === editing.id)) editing = null;   // deleted elsewhere
   list.replaceChildren(...ms.map((m) => (editing?.id === m.id ? editRow(p, m) : viewRow(p, m))));
+  $('#p-ms-empty').hidden = ms.length > 0;
 }
 
 function viewRow(p, m) {
@@ -378,9 +427,11 @@ function paintRoadmap(p) {
   }
   const phases = r.phases || [];
   const done = phases.filter((x) => x.status === 'done').length;
-  const parts = [`${r.file}, read-only`, phases.length ? `${done} of ${phases.length} ${plural(phases.length, 'phase')} done` : 'no phases found'];
-  if (!r.history) parts.push('no git history, so phases have no dates');
-  sub.textContent = `${parts.join(' · ')}.`;
+  const items = phases.flatMap((x) => x.items);
+  $('#p-roadmap-count').textContent = items.length ? `${items.filter((x) => x.checked).length} of ${items.length} items` : '';
+  const parts = [phases.length ? `${r.file}: ${done} of ${phases.length} ${plural(phases.length, 'phase')} done.` : `${r.file}: no phases found.`];
+  if (!r.history) parts.push('No git history, so phases have no dates.');
+  sub.textContent = parts.join(' ');
   const nodes = [];
   let group;
   phases.forEach((phase, i) => {
@@ -583,8 +634,10 @@ export async function showProject(id, { fresh = false, milestone = null } = {}) 
     $('#p-notes-state').textContent = 'Saved when you click away.';
   }
   if (!p) {
-    $('#p-name').textContent = P.data ? 'No such project' : 'Reading…';
-    for (const id2 of ['#p-folder', '#p-deadline', '#p-git']) $(id2).replaceChildren();
+    $('#view-title').textContent = P.data ? 'No such project' : 'Reading…';
+    clearProjectHeader();
+    $('#p-facts').replaceChildren();
+    $('#p-revs').hidden = true;
     $('#p-docs-panel').hidden = true;
     $('#p-timeline').hidden = true;
     $('#p-roadmap-panel').hidden = true;
@@ -621,6 +674,7 @@ export async function showProject(id, { fresh = false, milestone = null } = {}) 
 export function leaveProject() {
   currentId = null;
   editing = null;
+  clearProjectHeader();
 }
 
 export function initProjectView() {
@@ -628,6 +682,9 @@ export function initProjectView() {
   initTimeline();
   initRoadmap();
   initDocs();
+  $('#p-open').addEventListener('click', () => {
+    if (currentId) cc.project.openFolder(currentId).catch((e) => alertLine($('#p-facts'), e.message));
+  });
   $('#p-edit').addEventListener('click', () => {
     const p = findProject(currentId);
     if (p && !editingDisabled()) openEditProject(p, infoFor === p.id ? info : null);

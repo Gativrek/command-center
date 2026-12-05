@@ -1,4 +1,5 @@
-// Overview (SPECS 8): project suggestions (6.9) and the commit heatmap (8.6).
+// Overview (SPECS 8): Last mile, repositories and proof from the derived
+// state (8.1), project suggestions (6.9) and the commit heatmap (8.6).
 // Next steps, the timeline and the calendar are in views/plan.js.
 
 import { $, el, plural, toast } from '../dom.js';
@@ -6,6 +7,8 @@ import { P, change, editingDisabled } from '../projects.js';
 import { openNewProject } from './project-forms.js';
 import { renderHeatmap } from '../components/heatmap.js';
 import { cc } from '../cc.js';
+import { renderLastMileList, hueFor, initial } from '../components/lastmile.js';
+import { proofCard, repoPill } from './shipping.js';
 
 let mode = localStorage.getItem('heatMode') === 'public' ? 'public' : 'all';
 let last = null;
@@ -43,6 +46,40 @@ export function initOverview() {
 export function renderOverview(result) {
   last = result;
   draw();
+}
+
+/* ── From the derived state (SPECS 8.1) ─────────────────────────────────── */
+
+const REPOS_SHOWN = 7;
+
+function repoRow(repo) {
+  const li = el('li', `repo-row ${hueFor(repo.name)}`);
+  const badge = el('span', 'repo-badge', initial(repo.name));
+  badge.setAttribute('aria-hidden', 'true');
+  const body = el('div', 'repo-body');
+  body.append(el('div', 'repo-name', repo.name), repoPill(repo));
+  li.append(badge, body, el('span', 'repo-days', repo.days == null ? '—' : `${repo.days} d`));
+  li.title = repo.days == null ? repo.name : `${repo.name}: last commit ${repo.days} ${plural(repo.days, 'day')} ago`;
+  return li;
+}
+
+export function renderOverviewState(state) {
+  const items = state.lastMile;
+  $('#ov-lastmile-panel').hidden = false;
+  $('#ov-lastmile-tag').textContent = items.length ? `${items.length} stalled` : '';
+  renderLastMileList($('#ov-lastmile'), items, state.generatedAt);
+
+  // Most recently touched first: what you are working on now.
+  const repos = [...state.repos].sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
+  $('#ov-repos-panel').hidden = !repos.length;
+  $('#ov-repos-count').textContent = String(repos.length);
+  $('#ov-repos').replaceChildren(...repos.slice(0, REPOS_SHOWN).map(repoRow));
+  $('#ov-repos-all').textContent = `All ${repos.length} repositories`;
+  $('#ov-repos-all').hidden = repos.length <= REPOS_SHOWN;
+
+  const proof = $('#ov-proof');
+  proof.hidden = false;
+  proof.replaceChildren(...proofCard(state.proof));
 }
 
 /* ── Suggestions (SPECS 6.9) ──────────────────────────────────────────────── */

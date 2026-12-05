@@ -82,11 +82,15 @@ const money = (usd) => (usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
 
 function changesLine(turnId, changes) {
   const line = el('div', 'chat-changes');
-  const parts = changes.map((c) => {
-    const keys = c.keys?.length ? ` (${c.keys.join(', ')})` : '';
-    return `${c.file}${keys} +${c.added} −${c.removed}`;
-  });
-  line.append(el('span', 'chat-changes-text', `Changed ${parts.join(' · ')}`));
+  const files = el('span', 'chat-changes-files');
+  for (const c of changes) {
+    const f = el('span', 'chat-change');
+    f.append(el('span', 'chat-change-file', c.file));
+    if (c.keys?.length) f.append(el('span', 'chat-change-keys', c.keys.join(', ')));
+    f.append(el('span', 'chat-change-add', `+${c.added}`), el('span', 'chat-change-del', `−${c.removed}`));
+    files.append(f);
+  }
+  line.append(files);
   const undo = el('button', 'ghost chat-undo', 'Undo');
   undo.type = 'button';
   const note = el('span', 'chat-undo-note');
@@ -115,7 +119,7 @@ function addReply({ reply, changes, restored, turnId }) {
   msg.append(body);
   if (restored) msg.append(el('p', 'chat-restored', restored));
   if (changes?.length) msg.append(changesLine(turnId, changes));
-  if (typeof reply.cost === 'number') msg.append(el('p', 'chat-cost', `≈ ${money(reply.cost)} (estimate)`));
+  if (typeof reply.cost === 'number') { const cost = el('p', 'chat-cost', `≈ ${money(reply.cost)}`); cost.title = 'Estimated cost of this reply'; msg.append(cost); }
   log().append(msg);
   scrollDown();
 }

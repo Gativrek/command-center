@@ -60,7 +60,8 @@ test/                node:test suites and fixtures
 ### 2.2 Security
 
 - `BrowserWindow` web preferences: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
-- CSP meta tag: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:`.
+- CSP meta tag (and the same policy sent by the scheme handler): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: art:`.
+- A second privileged scheme, `art://img/<name>`, serves the artwork folder's own images (4.1) and nothing else: the name must be a plain image file name (no folders, no dot files) inside `settings.artworkDir`.
 - The renderer is served from a privileged custom scheme, `app://cc/`, registered with `protocol.handle` in main. It serves files under `public/` and an explicit allowlist of vendor files (the browser builds of `marked` and `dompurify` from `node_modules`, at `app://cc/vendor/<name>.js`); every other path is a 404. This keeps `'self'` meaningful and avoids `file://` module and origin quirks.
 - Navigation blocked (`will-navigate` prevented, `setWindowOpenHandler` denies). External `https:` links open through `shell.openExternal`; nothing else opens.
 - Every IPC handler validates its arguments: types, known project ids, and for file reads, a resolved real path inside the project folder (6.4).
@@ -146,7 +147,7 @@ Every change to `projects.json` the renderer asks for carries the `version` it l
 
 ### 3.6 Cache
 
-`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha` (7.2). It holds the tick events read from git; matching them to the current file's items runs on every read, so uncommitted edits and roadmaps git ignores need no extra key. Heatmap results in `userData/cache/heatmap.json`, per repo, keyed by HEAD sha; they hold counts per day and author email, so changing the author filter needs no git call (8.6). The cache can be deleted at any time without losing anything.
+`userData/cache/roadmap-history.json`, keyed by `folder::roadmapPath::HEAD sha` (7.2). It holds the tick events read from git; matching them to the current file's items runs on every read, so uncommitted edits and roadmaps git ignores need no extra key. Heatmap results in `userData/cache/heatmap.json`, per repo, keyed by HEAD sha; they hold counts per day and author email, so changing the author filter needs no git call (8.6). `userData/cache/shelf-history.json` holds ship dates for the shelf (5.6): the titles last seen in Last mile, and the day each one first appeared as shipped. Git can't say when something shipped, so this is the one cache entry that records an observation; deleting it loses those dates, never data in `config.json` or `projects.json`. The other caches can be deleted at any time without losing anything.
 
 ### 3.7 git not found
 
@@ -162,13 +163,23 @@ Left sidebar:
 - **+ New project**
 - at the bottom: **Ask Claude** (opens the panel, section 9), **Settings** (`#/settings`), and an **Archived** disclosure listing archived projects
 
-Shortcuts: Ctrl+1 Overview, Ctrl+2 Shipping, Ctrl+K Ask Claude, F5 refresh.
+Each project in the sidebar shows a small square in its hue (its position in `projects.json`, modulo 6) and the days to its deadline. Overview, Shipping, Ask Claude and Settings carry 14 px line icons.
+
+Shortcuts: Ctrl+1 Overview, Ctrl+2 Shipping, Ctrl+K Ask Claude, F5 refresh. They are not printed in the sidebar.
 
 An entry or shortcut appears only once the phase that makes it work has landed (ROADMAP); there are no disabled placeholders.
 
 With no active projects, the sidebar's project list shows "No projects yet", and Overview replaces Next steps, Timeline and Calendar with one panel: "No projects yet. Create one with + New project, or add a suggested folder above." Suggestions and Activity still show, since they don't depend on projects.
 
-Visual style continues v1 (`style.css`, light and dark themes, the theme toggle).
+Visual style: see `DESIGN.md` (light and dark themes, the theme toggle).
+
+### 4.1 Artwork corner
+
+Above Ask Claude, a frame shows one image from a folder the owner picks in Settings (`artworkDir`). Main lists the folder's own image files (png, jpg, jpeg, webp, gif, avif; no subfolders) and serves them through `art://` (2.2). The page shuffles them once, shows a new one every `artworkMinutes` (default 10) with no repeat until all have shown, and clicking shows the next one. Right-click opens the folder. With no folder, a missing folder or no images, the frame shows a placeholder and one line ("Pick a folder in Settings", "Artwork folder not found", "No images in the artwork folder"); clicking it opens Settings. The app ships no images of its own.
+
+### 4.2 Sky band
+
+Behind the page title, a band follows the local clock: dawn, day, dusk and night (with stars), checked every minute. Four pixel-art navigation satellites (GPS, Galileo, GLONASS, BeiDou) drift across it. It is decoration only: it never covers data, has no pointer events, and is hidden under reduced motion. Settings has "Move the satellites in the header" (on by default, `skyMotion`); off pauses them in place.
 
 ## 5. Shipping view
 
@@ -177,11 +188,41 @@ The v1 page, moved to its own route. Port the v1 render functions from `public/a
 - `state.get()` → `buildState(config)`
 - `decide({ root, dir, decision })` and `undo({ root, dir })`: same rules as v1 `handleDecide` / `handleUndo`, written through `store.write` (3.4).
 
+Top to bottom: Last mile, the decide strip, undeclared repos, the shelf, then proof of work beside the ladder, research and watched repos, then the all-repos table.
+
+### 5.1 Last mile
+
+Each stalled item: a hue badge with its initial, title, note, a "Blocked: X" pill when it has a blocker, and the days since its last commit. Under it a dimension line runs from the last commit date to Today, every line on one scale (the longest stall is the full width), then the next step or the command to run. With nothing stalled: "All clear. Nothing finished is sitting unshipped."
+
+### 5.2 Decide strip
+
+Three cells: repos waiting for a decision, quiet repos and local-only repos, each with a count and an expandable list.
+
+### 5.3 Proof of work
+
+Published repos, papers published, accepted but not yet published, the commit line, listings and the NDA note.
+
+### 5.4 Ladder
+
+The ladder as a staircase: each rung a step higher than the one before, marked done, here, next or later.
+
+### 5.5 Research and watched repos
+
+Research items as rows. Watched repos as a summary table, the rest behind a disclosure.
+
+### 5.6 Shipped shelf
+
+One book per published project (`proof.shelf` from `buildState`). Thickness is commits relative to the other books; colour is the main language (GitHub's language colours), estimated from the count of tracked files per extension (`git ls-files`). Each book gets one of five spine designs, never the same as its neighbour, seeded by the shelf's titles so a refresh doesn't reshuffle. Books are grouped by language (largest group first), then by commits. A legend lists the languages. The line under the shelf gives the latest ship date from `shelf-history.json` (3.6), or "No ship dates recorded yet." Dates are recorded only when the app sees a Last mile title turn shipped; none are guessed.
+
 ## 6. Project view
 
 ### 6.1 Header
 
-Name; folder path with an **Open folder** button (`shell.openPath`); deadline with a countdown ("in 23 days", "today", "overdue by 4 days"); if the folder is a git repo, one line from v1 `readProject`: branch, days since last commit, commits ahead, uncommitted changes. An **Edit** button opens 6.7.
+The page header shows the project's hue badge, name and folder path, with **Open folder** (`shell.openPath`) and **Edit** (6.7).
+
+The right column starts with **Repository**, a list of facts: branch, status (uncommitted changes, commits ahead), remote (a link when it is a GitHub remote), commits, last commit, and deadline with a countdown ("in 23 days", "today", "overdue by 4 days"). A missing folder or a project without git says so in the list.
+
+Under it, **Revisions**: the last five commits (`git log -5`, short hash, date, subject), framed like a drawing's title block. Hidden when the folder is not a git repo.
 
 ### 6.2 Gantt
 
@@ -223,7 +264,7 @@ Name, folder (folder picker, or clear), deadline (or clear), roadmap file (dropd
 
 ### 6.8 New project
 
-A modal: name (required), folder (optional, folder picker), deadline (optional). Creates the entry (3.3) and opens the project view.
+A modal: name (required), folder (optional, folder picker), deadline (optional). Under the name, the id it will get (the same slug rule as main, 3.3), fixed once created. Creates the entry (3.3) and opens the project view.
 
 ### 6.9 Suggestions
 
@@ -279,11 +320,13 @@ Cache as in 3.6.
 
 ## 8. Overview
 
-Top to bottom: suggestions (6.9), next steps, timeline with workload strip, calendar, heatmap.
+Suggestions (6.9) on top, then two columns. Left: Last mile (5.1), timeline with workload strip, activity heatmap, calendar. Right: next steps, recent repositories, proof of work.
 
 ### 8.1 Data
 
 `lib/overview.js` builds everything from `projects.json`, parsed roadmaps and today's date. Archived projects are excluded everywhere in Overview.
+
+Three panels come from `buildState` instead and fill in after the first git read: Last mile (as on Shipping), recent repositories (the seven with the most recent commits, each with its state and days since its last commit, and a link to the full table on Shipping) and the proof-of-work card.
 
 ### 8.2 Next steps
 
@@ -313,6 +356,10 @@ A month grid, weeks starting Monday. Milestones with a span are drawn as bars ac
 - Toggle **All / Public**. Public counts only repos that v1's proof-of-work counts as published (`isPublished` and not `visibility: "private"`).
 - Totals above the grid: commits in range, current streak (consecutive days up to today or yesterday), busiest day. Tooltip per day: date and count.
 - Cached per repo (3.6); repos are read with v1's concurrency limit.
+
+### 8.7 Since you were last here
+
+One line under the Overview title, for example "Since yesterday: 14 commits in 3 repos. Command Center ticked 2 roadmap items." Main keeps `lastSeen` in `settings.json`: at start it reads the previous value, then writes the current time. The line counts commits since then (`git rev-list --count --since`) across the repos in `buildState`, and roadmap ticks dated after that day. "Since" reads "this morning", "earlier today", "yesterday", a weekday within the week, or a date. Nothing changed, or no previous visit: no line. It goes away once you leave Overview.
 
 ## 9. Ask Claude — `lib/claude.js` and `components/chat.js`
 
@@ -373,9 +420,12 @@ Stored in `settings.json`:
 | `claude.timeoutSec` | `300` | Turn timeout (9.6) |
 | `workloadWarn` | `3` | Workload warning threshold (8.4) |
 | `heatmapAuthorEmails` | `[]` | Heatmap author filter (8.6) |
+| `artworkDir` | none | Folder for the artwork corner (4.1) |
+| `artworkMinutes` | `10` | Minutes between artwork images, 1 to 60 (4.1) |
+| `lastSeen` | none | When the app was last opened; written by main (8.7) |
 | `windowBounds` | none | Remembered window size and position |
 
-The Settings view (`#/settings`, from the sidebar's bottom entries) edits all of these except `windowBounds`. The data folder is chosen with the folder picker; changing it re-points the watcher and reloads everything. The Claude command has a **Check** button that shows the resolved path and `claude --version` (no API call). Author emails are one per line. Changes save on **Save**; an invalid value shows its error and nothing is saved.
+The Settings view (`#/settings`, from the sidebar's bottom entries) edits all of these except `lastSeen` and `windowBounds`. The data folder is chosen with the folder picker; changing it re-points the watcher and reloads everything. The Claude command has a **Check** button that shows the resolved path and `claude --version` (no API call). Author emails are one per line. Changes save on **Save**; an invalid value shows its error and nothing is saved.
 
 ## 11. `/cc` skill update
 

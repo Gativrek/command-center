@@ -4,14 +4,20 @@
 import { $ } from '../dom.js';
 import { cc } from '../cc.js';
 import { refreshChatStatus } from '../components/chat.js';
+import { loadArtwork } from '../components/artwork.js';
+import { setSkyMotion } from '../components/sky.js';
 
 let saved = null;     // settings as last read or saved
 let dataDir = null;   // the folder shown, possibly picked but not saved yet
+let artDir = null;    // likewise for the artwork folder
 
 function fill(s) {
   saved = s;
   dataDir = s.dataDir;
+  artDir = s.artworkDir;
   paintFolder();
+  $('#set-art-minutes').value = String(s.artworkMinutes);
+  $('#set-sky').checked = s.skyMotion;
   $('#set-command').value = s.claude.command;
   $('#set-usecc').checked = s.claude.useCc;
   $('#set-timeout').value = String(s.claude.timeoutSec);
@@ -26,6 +32,11 @@ function paintFolder() {
   path.textContent = dataDir || 'None chosen';
   path.classList.toggle('is-empty', !dataDir);
   path.classList.toggle('is-changed', !!saved && dataDir !== saved.dataDir);
+  const art = $('#set-art');
+  art.textContent = artDir || 'None chosen';
+  art.classList.toggle('is-empty', !artDir);
+  art.classList.toggle('is-changed', !!saved && artDir !== saved.artworkDir);
+  $('#set-art-clear').hidden = !artDir;
 }
 
 function showError(message) {
@@ -48,7 +59,10 @@ function patchFromForm() {
     },
     workloadWarn: number('#set-warn'),
     heatmapAuthorEmails: $('#set-emails').value.split(/\r?\n/),
+    artworkMinutes: number('#set-art-minutes'),
+    skyMotion: $('#set-sky').checked,
   };
+  if (artDir !== saved?.artworkDir) patch.artworkDir = artDir;
   if (dataDir && dataDir !== saved?.dataDir) patch.dataDir = dataDir;
   return patch;
 }
@@ -74,6 +88,8 @@ async function save(e) {
     fill(await cc.settings.save(patchFromForm()));
     $('#settings-state').textContent = 'Saved.';
     refreshChatStatus();
+    loadArtwork();
+    setSkyMotion(saved.skyMotion);
   } catch (err) {
     showError(err.message);
     $('#settings-state').textContent = 'Not saved.';
@@ -95,7 +111,7 @@ async function check() {
       result.textContent = 'Not found. Ask Claude stays off until the command resolves.';
       result.classList.add('is-bad');
     } else {
-      result.textContent = `Found ${r.path}${r.version ? ` · ${r.version}` : ' · no version answered'}`;
+      result.textContent = r.version ? `Found ${r.version} at ${r.path}` : `Found ${r.path}, but it gave no version`;
       result.classList.add('is-good');
     }
   } catch (err) {
@@ -118,7 +134,25 @@ async function pickFolder() {
   }
 }
 
+async function pickArt() {
+  try {
+    const dir = await cc.pickFolder('Choose the folder of images for the artwork corner');
+    if (!dir) return;
+    artDir = dir;
+    paintFolder();
+    $('#settings-state').textContent = 'Folder chosen. Save to use it.';
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
 export function initSettings() {
+  $('#set-art-pick').addEventListener('click', pickArt);
+  $('#set-art-clear').addEventListener('click', () => {
+    artDir = null;
+    paintFolder();
+    $('#settings-state').textContent = 'Save to stop showing artwork.';
+  });
   $('#settings-form').addEventListener('submit', save);
   $('#settings-revert').addEventListener('click', () => {
     if (saved) fill(saved);

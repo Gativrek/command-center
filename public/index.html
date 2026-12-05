@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: art:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Command Center</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
@@ -14,17 +14,19 @@
 
   <nav class="sidebar" aria-label="Views">
     <div class="side-id">
-      <span class="dot" aria-hidden="true"></span>
+      <img class="side-logo" src="/logo.png" alt="" width="32" height="32">
       <span class="side-name">Command Center</span>
     </div>
-    <a class="side-link" href="#/overview" data-route="overview">Overview <kbd>Ctrl 1</kbd></a>
-    <a class="side-link" href="#/shipping" data-route="shipping">Shipping <kbd>Ctrl 2</kbd></a>
-    <div class="side-divider" role="separator"></div>
+    <a class="side-link" href="#/overview" data-route="overview"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 1.5h4.5v4.5H1.5zM8 1.5h4.5v4.5H8zM1.5 8h4.5v4.5H1.5zM8 8h4.5v4.5H8z" fill="none" stroke="currentColor"/></svg>Overview</a>
+    <a class="side-link" href="#/shipping" data-route="shipping"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 2.5H2v9.5h9.5V8.5M8 1.5h4.5V6M12.5 1.5 6.5 7.5" fill="none" stroke="currentColor"/></svg>Shipping</a>
+    <div class="side-divider" aria-hidden="true"></div>
     <div id="side-projects" class="side-projects"></div>
     <button id="new-project" type="button" class="side-new">+ New project</button>
-    <div class="side-spacer"></div>
-    <button id="side-ask" type="button" class="side-link side-ask" aria-controls="chat" aria-expanded="false">Ask Claude <kbd>Ctrl K</kbd></button>
-    <a class="side-link" href="#/settings" data-route="settings">Settings</a>
+    <div class="side-spacer">
+      <button id="art" type="button" class="art" hidden><span class="art-pic" id="art-pic"></span></button>
+    </div>
+    <button id="side-ask" type="button" class="side-link side-ask" aria-controls="chat" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3h10v6H6l-3 3V9H2z" fill="none" stroke="currentColor"/></svg>Ask Claude</button>
+    <a class="side-link" href="#/settings" data-route="settings"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="2.5" fill="none" stroke="currentColor"/><path d="M7 1v2M7 11v2M1 7h2M11 7h2" stroke="currentColor"/></svg>Settings</a>
     <details id="side-archived" class="side-archived" hidden>
       <summary>Archived</summary>
       <div id="side-archived-list"></div>
@@ -33,14 +35,24 @@
 
   <div class="content">
 
+    <div id="sky" class="sky" aria-hidden="true"></div>
     <header class="bar">
       <div class="bar-id">
-        <h1 id="view-title">Overview</h1>
+        <span id="view-badge" class="view-badge" aria-hidden="true" hidden></span>
+        <div class="bar-text">
+          <h1 id="view-title">Overview</h1>
+          <p id="view-sub" class="view-sub" hidden></p>
+          <p id="since" class="since" hidden></p>
+        </div>
       </div>
       <div class="bar-meta">
-        <span id="stamp" class="stamp">reading git…</span>
-        <button id="refresh" type="button" class="ghost" title="Refresh (F5)">Refresh</button>
-        <button id="theme" type="button" class="ghost" aria-label="Switch theme">Theme</button>
+        <span id="view-actions" class="view-actions" hidden>
+          <button id="p-open" type="button" class="ghost">Open folder</button>
+          <button id="p-edit" type="button" class="ghost">Edit</button>
+        </span>
+        <span id="stamp" class="stamp">Reading git…</span>
+        <button id="refresh" type="button" class="ghost">Refresh</button>
+        <button id="theme" type="button" class="ghost icon-btn" aria-label="Switch theme"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor"/><path d="M7 2a5 5 0 0 1 0 10z" fill="currentColor"/></svg></button>
       </div>
     </header>
 
@@ -70,179 +82,230 @@
           <div id="suggest-list" class="suggest-list"></div>
         </section>
 
-        <section class="panel" id="next-panel">
-          <div class="panel-head">
-            <h2 id="next-title">Next steps</h2>
-            <p class="sub" id="next-sub">Overdue first, then by the nearest date.</p>
-          </div>
-          <div id="next-cards" class="next-cards"></div>
-          <p id="next-nothing" class="next-nothing" hidden></p>
-        </section>
+        <div class="ov-grid">
+          <div class="ov-col">
+            <section class="panel" id="ov-lastmile-panel" hidden>
+              <div class="panel-head">
+                <div class="panel-title-row"><h2>Last mile</h2><span id="ov-lastmile-tag" class="panel-tag is-stall"></span></div>
+                <p class="sub">Finished and not out yet, longest-stalled first.</p>
+              </div>
+              <div id="ov-lastmile" class="lm-list"></div>
+            </section>
 
-        <section class="panel" id="otl-panel" hidden>
-          <div class="panel-head panel-head-row">
-            <div>
-              <h2>Timeline</h2>
-              <p class="sub">Milestones from every project, and how many fall in each week.</p>
-            </div>
-            <div class="seg" role="group" aria-label="Time range" id="otl-range">
-              <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
-              <button type="button" class="seg-btn" data-range="3M" aria-pressed="true">3M</button>
-              <button type="button" class="seg-btn" data-range="6M" aria-pressed="false">6M</button>
-            </div>
-          </div>
-          <div id="otl" class="gantt-host"></div>
-        </section>
+            <section class="panel" id="otl-panel" hidden>
+              <div class="panel-head panel-head-row">
+                <h2>Timeline</h2>
+                <div class="seg" role="group" aria-label="Time range" id="otl-range">
+                  <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
+                  <button type="button" class="seg-btn" data-range="3M" aria-pressed="true">3M</button>
+                  <button type="button" class="seg-btn" data-range="6M" aria-pressed="false">6M</button>
+                </div>
+              </div>
+              <div id="otl" class="gantt-host"></div>
+            </section>
 
-        <section class="panel" id="cal-panel" hidden>
-          <div class="panel-head panel-head-row">
-            <div>
-              <h2 id="cal-title">Calendar</h2>
-              <p class="sub">Milestones and deadlines by day.</p>
-            </div>
-            <div class="cal-nav">
-              <button type="button" class="ghost" id="cal-prev" aria-label="Previous month">‹</button>
-              <button type="button" class="ghost" id="cal-today">Today</button>
-              <button type="button" class="ghost" id="cal-next" aria-label="Next month">›</button>
-            </div>
-          </div>
-          <div id="calendar"></div>
-        </section>
+            <section class="panel">
+              <div class="panel-head panel-head-row">
+                <div>
+                  <h2>Activity</h2>
+                  <p class="sub" id="heat-sub">Commits per day across every repo, last 53 weeks.</p>
+                </div>
+                <div class="seg" role="group" aria-label="Which repos to count">
+                  <button type="button" class="seg-btn" data-heat-mode="all" aria-pressed="true">All</button>
+                  <button type="button" class="seg-btn" data-heat-mode="public" aria-pressed="false">Public</button>
+                </div>
+              </div>
+              <div id="heatmap" class="heat-host"><p class="sub">Reading git…</p></div>
+            </section>
 
-        <section class="panel">
-          <div class="panel-head panel-head-row">
-            <div>
-              <h2>Activity</h2>
-              <p class="sub" id="heat-sub">Commits per day across every repo, last 53 weeks.</p>
-            </div>
-            <div class="seg" role="group" aria-label="Which repos to count">
-              <button type="button" class="seg-btn" data-heat-mode="all" aria-pressed="true">All</button>
-              <button type="button" class="seg-btn" data-heat-mode="public" aria-pressed="false">Public</button>
-            </div>
+            <section class="panel" id="cal-panel" hidden>
+              <div class="panel-head panel-head-row">
+                <h2 id="cal-title">Calendar</h2>
+                <div class="cal-nav">
+                  <button type="button" class="ghost" id="cal-prev" aria-label="Previous month">‹</button>
+                  <button type="button" class="ghost" id="cal-today">Today</button>
+                  <button type="button" class="ghost" id="cal-next" aria-label="Next month">›</button>
+                </div>
+              </div>
+              <div id="calendar"></div>
+            </section>
           </div>
-          <div id="heatmap" class="heat-host"><p class="sub">Reading git…</p></div>
-        </section>
 
+          <div class="ov-col">
+            <section class="panel" id="next-panel">
+              <div class="panel-head">
+                <h2 id="next-title">Next steps</h2>
+                <p class="sub" id="next-sub" hidden></p>
+              </div>
+              <div id="next-cards" class="next-cards"></div>
+              <p id="next-nothing" class="next-nothing" hidden></p>
+            </section>
+
+            <section class="panel" id="ov-repos-panel" hidden>
+              <div class="panel-head">
+                <div class="panel-title-row"><h2>Repositories</h2><span id="ov-repos-count" class="panel-tag"></span></div>
+              </div>
+              <ul id="ov-repos" class="repo-list"></ul>
+              <a href="#/shipping" id="ov-repos-all" class="more-link"></a>
+            </section>
+
+            <section class="panel proof-card" id="ov-proof" hidden></section>
+          </div>
+        </div>
       </section>
 
       <section id="view-project" class="view" data-view="project" hidden>
-        <section class="panel">
-          <div class="panel-head panel-head-row">
-            <div>
-              <h2 id="p-name">Project</h2>
-              <p class="sub" id="p-archived" hidden>Archived. It stays out of Overview and the sidebar until you unarchive it.</p>
-            </div>
-            <button id="p-edit" type="button" class="ghost">Edit</button>
-          </div>
-          <dl class="facts">
-            <dt>Folder</dt><dd id="p-folder"></dd>
-            <dt>Deadline</dt><dd id="p-deadline"></dd>
-            <dt>Git</dt><dd id="p-git"></dd>
-          </dl>
-        </section>
+        <p class="sub" id="p-archived" hidden>Archived. It stays out of Overview and the sidebar until you unarchive it.</p>
+        <div class="p-grid">
+          <div class="p-col">
+            <section class="panel" id="p-timeline">
+              <div class="panel-head panel-head-row">
+                <div>
+                  <h2>Timeline</h2>
+                  <p class="sub" id="p-timeline-sub">Roadmap phases, then milestones by end date. Click a milestone to edit it.</p>
+                </div>
+                <div class="seg" role="group" aria-label="Time range" id="p-range">
+                  <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
+                  <button type="button" class="seg-btn" data-range="3M" aria-pressed="true">3M</button>
+                  <button type="button" class="seg-btn" data-range="6M" aria-pressed="false">6M</button>
+                  <button type="button" class="seg-btn" data-range="All" aria-pressed="false">All</button>
+                </div>
+              </div>
+              <div id="p-gantt" class="gantt-host"></div>
+            </section>
 
-        <section class="panel" id="p-timeline">
-          <div class="panel-head panel-head-row">
-            <div>
-              <h2>Timeline</h2>
-              <p class="sub" id="p-timeline-sub">Roadmap phases, then milestones by end date. Click a milestone to edit it.</p>
-            </div>
-            <div class="seg" role="group" aria-label="Time range" id="p-range">
-              <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
-              <button type="button" class="seg-btn" data-range="3M" aria-pressed="true">3M</button>
-              <button type="button" class="seg-btn" data-range="6M" aria-pressed="false">6M</button>
-              <button type="button" class="seg-btn" data-range="All" aria-pressed="false">All</button>
-            </div>
-          </div>
-          <div id="p-gantt" class="gantt-host"></div>
-          <ul id="p-ms-list" class="ms-list" aria-label="Milestones"></ul>
-          <form id="p-ms-add" class="ms-add" autocomplete="off">
-            <input class="input" name="title" type="text" placeholder="New milestone" aria-label="Milestone title" spellcheck="false">
-            <label class="ms-date"><span>Start</span><input class="input input-date" name="start" type="date" aria-label="Start (optional)"></label>
-            <label class="ms-date"><span>End</span><input class="input input-date" name="end" type="date" aria-label="End"></label>
-            <button type="submit" class="btn-primary">Add</button>
-            <p class="inline-error ms-error" hidden></p>
-          </form>
-        </section>
+            <section class="panel" id="p-roadmap-panel" hidden>
+              <div class="panel-head">
+                <div class="panel-title-row"><h2>Roadmap</h2><span class="panel-tag" id="p-roadmap-count"></span></div>
+                <p class="sub" id="p-roadmap-sub"></p>
+              </div>
+              <div id="p-roadmap" class="roadmap"></div>
+            </section>
 
-        <section class="panel" id="p-roadmap-panel" hidden>
-          <div class="panel-head">
-            <h2>Roadmap</h2>
-            <p class="sub" id="p-roadmap-sub"></p>
-          </div>
-          <div id="p-roadmap" class="roadmap"></div>
-        </section>
+            <section class="panel" id="p-docs-panel">
+              <div class="panel-head panel-head-row">
+                <div>
+                  <h2>Docs</h2>
+                  <p class="sub" id="p-docs-sub">Read-only. Edit them in your editor.</p>
+                </div>
+                <button id="p-doc-open" type="button" class="ghost" hidden>Open in editor</button>
+              </div>
+              <div id="p-doc-tabs" class="doc-tabs" role="tablist"></div>
+              <article id="p-doc" class="doc"></article>
+            </section>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Notes</h2>
-            <p class="sub" id="p-notes-state">Saved when you click away.</p>
+            <section class="panel">
+              <div class="panel-head">
+                <h2>Notes</h2>
+                <p class="sub" id="p-notes-state">Saved when you click away.</p>
+              </div>
+              <textarea id="p-notes" class="notes" rows="5" spellcheck="true" aria-label="Notes"></textarea>
+            </section>
           </div>
-          <textarea id="p-notes" class="notes" rows="5" spellcheck="true" aria-label="Notes"></textarea>
-        </section>
 
-        <section class="panel" id="p-docs-panel">
-          <div class="panel-head panel-head-row">
-            <div>
-              <h2>Docs</h2>
-              <p class="sub" id="p-docs-sub">Read-only. Edit them in your editor.</p>
-            </div>
-            <button id="p-doc-open" type="button" class="ghost" hidden>Open in editor</button>
+          <div class="p-col">
+            <section class="panel spec-panel">
+              <div class="panel-head"><h2>Repository</h2></div>
+              <dl class="facts" id="p-facts"></dl>
+            </section>
+
+            <section class="panel title-block" id="p-revs" hidden>
+              <div class="tb-label">Revisions</div>
+              <table class="revs">
+                <thead><tr><th scope="col">Rev</th><th scope="col">Date</th><th scope="col">Description</th></tr></thead>
+                <tbody id="p-revs-body"></tbody>
+              </table>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h2>Milestones</h2>
+                <p class="sub" id="p-ms-empty" hidden>None yet. Give one an end date and it appears on the timeline and in Overview.</p>
+              </div>
+              <ul id="p-ms-list" class="ms-list" aria-label="Milestones"></ul>
+              <form id="p-ms-add" class="ms-add" autocomplete="off">
+                <label class="ms-field ms-field-title"><span>Title</span><input class="input" name="title" type="text" placeholder="New milestone" spellcheck="false"></label>
+                <label class="ms-field"><span>Start</span><input class="input input-date" name="start" type="date" aria-label="Start (optional)"></label>
+                <label class="ms-field"><span>End</span><input class="input input-date" name="end" type="date"></label>
+                <button type="submit" class="btn-primary">Add</button>
+                <p class="inline-error ms-error" hidden></p>
+              </form>
+            </section>
           </div>
-          <div id="p-doc-tabs" class="doc-tabs" role="tablist"></div>
-          <article id="p-doc" class="doc"></article>
-        </section>
+        </div>
       </section>
 
       <section id="view-settings" class="view" data-view="settings" hidden>
-        <form id="settings-form" class="panel settings" autocomplete="off" novalidate>
-          <p class="sub">Saved on this computer in settings.json. Nothing changes until you click Save.</p>
-
+        <form id="settings-form" class="settings" autocomplete="off" novalidate>
           <fieldset class="settings-group">
-            <legend class="field-label">Data folder</legend>
-            <div class="folder-input">
-              <span id="set-datadir" class="folder-path"></span>
-              <button id="set-datadir-pick" type="button" class="ghost">Choose…</button>
+            <legend>Folders</legend>
+            <div class="settings-fields">
+              <div class="field">
+                <span class="field-label" id="set-datadir-l">Data</span>
+                <div class="folder-input" role="group" aria-labelledby="set-datadir-l">
+                  <span id="set-datadir" class="folder-path"></span>
+                  <button id="set-datadir-pick" type="button" class="ghost">Choose…</button>
+                </div>
+                <span class="field-hint">Holds config.json and projects.json.</span>
+              </div>
+              <div class="field">
+                <span class="field-label" id="set-art-l">Artwork</span>
+                <div class="folder-input" role="group" aria-labelledby="set-art-l">
+                  <span id="set-art" class="folder-path"></span>
+                  <button id="set-art-pick" type="button" class="ghost">Choose…</button>
+                  <button id="set-art-clear" type="button" class="ghost">Clear</button>
+                </div>
+                <span class="field-hint">Images for the sidebar corner. Only ones you own or may use.</span>
+              </div>
+              <label class="field">
+                <span class="field-label">Next image every</span>
+                <span class="settings-row"><input id="set-art-minutes" class="input settings-num" type="number" min="1" max="60" step="1"><span class="muted">minutes</span></span>
+                <span class="field-hint">1 to 60.</span>
+              </label>
+              <label class="settings-check-row"><input id="set-sky" type="checkbox"> Move the satellites in the header</label>
             </div>
-            <p class="field-hint">The folder that holds config.json and projects.json. Changing it reloads everything.</p>
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend class="field-label">Ask Claude</legend>
-            <label class="field">
-              <span class="field-label">Claude command</span>
-              <span class="settings-row">
-                <input id="set-command" class="input settings-command" type="text" spellcheck="false" aria-describedby="set-command-hint">
-                <button id="set-check" type="button" class="ghost">Check</button>
-              </span>
-              <span id="set-command-hint" class="field-hint">A command name like claude, or the full path to claude.exe. Check runs claude --version, which costs nothing.</span>
-            </label>
-            <p id="set-check-result" class="settings-check" role="status" hidden></p>
-            <label class="settings-check-row"><input id="set-usecc" type="checkbox"> Start new conversations with /cc</label>
-            <label class="field">
-              <span class="field-label">Turn timeout (seconds)</span>
-              <input id="set-timeout" class="input settings-num" type="number" min="10" max="3600" step="1">
-              <span class="field-hint">A turn still running after this long is stopped. 10 to 3600.</span>
-            </label>
+            <legend>Ask Claude</legend>
+            <div class="settings-fields">
+              <div class="field">
+                <label class="field-label" for="set-command">Command</label>
+                <span class="settings-row">
+                  <input id="set-command" class="input settings-command" type="text" spellcheck="false" aria-describedby="set-command-hint">
+                  <button id="set-check" type="button" class="ghost">Check</button>
+                </span>
+                <p id="set-check-result" class="settings-check" role="status" hidden></p>
+                <span id="set-command-hint" class="field-hint">A command name or the full path to claude.exe. Check runs claude --version, which is free.</span>
+              </div>
+              <label class="settings-check-row"><input id="set-usecc" type="checkbox"> Start new conversations with /cc</label>
+              <label class="field">
+                <span class="field-label">Turn timeout</span>
+                <span class="settings-row"><input id="set-timeout" class="input settings-num" type="number" min="10" max="3600" step="1"><span class="muted">seconds</span></span>
+                <span class="field-hint">10 to 3600.</span>
+              </label>
+            </div>
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend class="field-label">Overview</legend>
-            <label class="field">
-              <span class="field-label">Busy week warning</span>
-              <input id="set-warn" class="input settings-num" type="number" min="1" max="50" step="1">
-              <span class="field-hint">A week with at least this many open milestones and deadlines is marked busy. 1 to 50.</span>
-            </label>
-            <label class="field">
-              <span class="field-label">Your commit emails</span>
-              <textarea id="set-emails" class="input settings-emails" rows="3" spellcheck="false"></textarea>
-              <span class="field-hint">One per line. The activity heatmap counts only commits by these addresses. Empty uses your git user.email.</span>
-            </label>
+            <legend>Overview</legend>
+            <div class="settings-fields">
+              <label class="field">
+                <span class="field-label">Busy week</span>
+                <span class="settings-row"><input id="set-warn" class="input settings-num" type="number" min="1" max="50" step="1"><span class="muted">or more open items</span></span>
+                <span class="field-hint">Milestones and deadlines in one week. 1 to 50.</span>
+              </label>
+              <label class="field">
+                <span class="field-label">Commit emails</span>
+                <textarea id="set-emails" class="input settings-emails" rows="3" spellcheck="false" placeholder="Empty uses git’s user.email"></textarea>
+                <span class="field-hint">One per line. The heatmap counts commits by these.</span>
+              </label>
+            </div>
           </fieldset>
 
           <p id="settings-error" class="modal-error" role="alert" hidden></p>
           <div class="settings-actions">
-            <button type="submit" class="btn btn-primary" id="settings-save">Save</button>
+            <button type="submit" class="btn-primary" id="settings-save">Save</button>
             <button type="button" class="ghost" id="settings-revert">Revert</button>
             <span id="settings-state" class="muted settings-state" role="status"></span>
           </div>
@@ -251,66 +314,91 @@
 
       <section id="view-shipping" class="view" data-view="shipping" hidden>
 
-    <section class="panel panel-hero">
-      <div class="panel-head">
-        <h2>Last mile</h2>
-        <p class="sub">Finished. Not out. Sorted by how long it's been sitting.</p>
-      </div>
-      <div id="lastmile" class="stack"></div>
-      <div id="undeclared" class="ask" hidden></div>
-    </section>
-  
-    <div class="split">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Proof of work</h2>
-          <p class="sub">Only what someone hiring you can click.</p>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Last mile</h2>
+            <p class="sub">Finished and not out yet. The counter is days since the last commit, not days since it was ready.</p>
+          </div>
+          <div id="lastmile" class="lm-list"></div>
+          <div class="decide-strip">
+            <div class="decide-cell" id="decide-cell">
+              <div class="decide-head"><span class="decide-name is-hold">Needs a decision</span><span id="decide-count" class="decide-count"></span></div>
+              <p id="decide-text" class="decide-text"></p>
+            </div>
+            <details class="decide-cell" id="quiet-cell">
+              <summary class="decide-head"><span class="decide-name">Quiet</span><span id="quiet-count" class="decide-count"></span></summary>
+              <ul id="quiet-list" class="decide-list"></ul>
+            </details>
+            <details class="decide-cell" id="local-cell">
+              <summary class="decide-head"><span class="decide-name">Local only</span><span id="local-count" class="decide-count"></span></summary>
+              <ul id="local-list" class="decide-list"></ul>
+            </details>
+          </div>
+          <div id="undeclared" class="ask" hidden></div>
+        </section>
+
+        <section class="panel" id="shelf-panel" hidden>
+          <div class="panel-head"><h2>Shipped</h2></div>
+          <ul id="shelf" class="shelf" aria-label="Shipped work"></ul>
+          <div id="shelf-legend" class="shelf-legend"></div>
+          <p id="shelf-note" class="sub"></p>
+        </section>
+
+        <div class="ship-grid">
+          <section class="panel">
+            <div class="panel-head"><h2>Proof of work</h2></div>
+            <div id="proof"></div>
+          </section>
+
+          <div class="ship-col">
+            <section class="panel">
+              <div class="panel-head"><h2>The ladder</h2></div>
+              <ol id="ladder" class="ladder" aria-label="The ladder"></ol>
+            </section>
+
+            <section class="panel" id="research-panel">
+              <div class="panel-head"><h2>Research</h2></div>
+              <div id="research" class="research"></div>
+            </section>
+
+            <section id="watch-section" class="panel panel-quiet" hidden>
+              <div class="panel-head">
+                <h2 id="watch-title">Watched roots</h2>
+                <p class="sub" id="watch-sub"></p>
+              </div>
+              <table id="watch-table" class="watch-table">
+                <thead><tr><th scope="col">Root</th><th scope="col" class="num">All</th><th scope="col" class="num">No git</th><th scope="col" class="num">Published</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <details class="watch-more">
+                <summary id="watch-more-label">Every watched folder</summary>
+                <div id="watched" class="watch-groups"></div>
+              </details>
+            </section>
+          </div>
         </div>
-        <div id="proof"></div>
-      </section>
-  
-      <section class="panel">
-        <div class="panel-head">
-          <h2>The ladder</h2>
-          <p class="sub">Why the rest of this page matters.</p>
-        </div>
-        <ol id="ladder" class="ladder"></ol>
-        <div class="panel-head panel-head-inset">
-          <h2>Research &amp; writing</h2>
-        </div>
-        <div id="research" class="stack-tight"></div>
-      </section>
-    </div>
-  
-    <section id="watch-section" class="panel" hidden>
-      <div class="panel-head">
-        <h2 id="watch-title">Watched</h2>
-        <p class="sub" id="watch-sub"></p>
-      </div>
-      <div id="watched" class="watch-groups"></div>
-    </section>
-  
-    <section class="panel panel-quiet">
-      <div class="panel-head">
-        <h2>All repos</h2>
-        <p class="sub">A repo you've pushed counts as public automatically; anything else is whatever you declared in <code>config.json</code>. Private, quiet and local-only projects are never counted as stalled.</p>
-      </div>
-      <div class="tablewrap">
-        <table id="repos">
-          <thead>
-            <tr>
-              <th scope="col">Repo</th>
-              <th scope="col">State</th>
-              <th scope="col">Branch</th>
-              <th scope="col" class="num">Commits</th>
-              <th scope="col" class="num">This month</th>
-              <th scope="col" class="num">Last touched</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
+
+        <section class="panel panel-quiet">
+          <div class="panel-head">
+            <h2>All repos</h2>
+            <p class="sub">A repo you've pushed counts as published automatically; anything else is what you declared in <code>config.json</code>. Private, quiet and local-only projects never count as stalled.</p>
+          </div>
+          <div class="tablewrap">
+            <table id="repos">
+              <thead>
+                <tr>
+                  <th scope="col">Repo</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Branch</th>
+                  <th scope="col" class="num">Commits</th>
+                  <th scope="col" class="num">This month</th>
+                  <th scope="col" class="num">Last commit</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
 
         <footer class="foot">
           <span>Derived from local git on each refresh. Hand-written facts live in <code>config.json</code>.</span>
@@ -327,7 +415,7 @@
       <h2>Ask Claude</h2>
       <div class="chat-head-actions">
         <button id="chat-new" type="button" class="ghost">New conversation</button>
-        <button id="chat-close" type="button" class="ghost" aria-label="Close Ask Claude">Close</button>
+        <button id="chat-close" type="button" class="chat-close" aria-label="Close Ask Claude"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.4"/></svg></button>
       </div>
     </header>
     <p id="chat-missing" class="chat-missing" hidden>Claude Code CLI not found. <button id="chat-settings" type="button" class="link-btn">Open Settings</button> to set the command.</p>
@@ -338,7 +426,6 @@
       <div class="chat-actions">
         <label class="chat-cc"><input id="chat-cc" type="checkbox"> Use /cc</label>
         <span id="chat-status" class="chat-status"></span>
-        <span class="chat-keys">Enter sends · Shift+Enter new line</span>
         <button id="chat-stop" type="button" class="btn btn-danger" hidden>Stop</button>
         <button id="chat-send" type="submit" class="btn btn-primary">Send</button>
       </div>

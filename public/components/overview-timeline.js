@@ -3,6 +3,7 @@
 // lanes and counts the weeks; this only places them.
 
 import { makeScale, gridMarks, addDays } from './gantt-model.js';
+import { hueClass } from '../projects.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LABEL_WIDTH = 170;
@@ -64,10 +65,11 @@ function draw(host, o) {
   let y = TOP;
   o.lanes.forEach((lane, li) => {
     const h = laneHeights[li];
-    const g = s('g', { class: 'otl-lane' });
+    const g = s('g', { class: `otl-lane ${hueClass(lane.id)}` });
     g.append(s('rect', { x: 0, y: y - 2, width, height: h + 4, class: `otl-band${li % 2 ? ' g-alt' : ''}` }));
     const name = s('a', { href: `#/p/${lane.id}`, class: 'otl-name' });
-    name.append(s('text', { x: 4, y: y + ROW / 2 + 4, class: 'g-label' }, fit(lane.name, LABEL_WIDTH - 16) ?? lane.name.slice(0, 3)));
+    name.append(s('rect', { x: 4, y: y + ROW / 2 - 5, width: 10, height: 10, rx: 2, class: 'otl-sq' }));
+    name.append(s('text', { x: 22, y: y + ROW / 2 + 4, class: 'g-label' }, fit(lane.name, LABEL_WIDTH - 34) ?? lane.name.slice(0, 3)));
     name.append(s('title', {}, `Open ${lane.name}`));
     g.append(name);
 

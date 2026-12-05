@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('cc', {
   heatmap: {
     get: () => call('cc:heatmap.get'),
   },
+  since: {
+    get: () => call('cc:since.get'),
+  },
   /** cb(names) runs when config.json or projects.json changes on disk. Returns an unsubscribe. */
   onChanged: (cb) => {
     const listener = (_event, names) => cb(Array.isArray(names) ? names.filter((n) => typeof n === 'string') : []);
@@ -65,6 +68,10 @@ contextBridge.exposeInMainWorld('cc', {
   docs: {
     read: ({ id, relPath }) => call('cc:docs.read', { id, relPath }),
     open: ({ id, relPath }) => call('cc:docs.open', { id, relPath }),
+  },
+  art: {
+    list: () => call('cc:art.list'),
+    openFolder: () => call('cc:art.openFolder'),
   },
   pickFolder: (title) => call('cc:dialog.pickFolder', { title }),
   decide: ({ root, dir, decision }) => call('cc:decide', { root, dir, decision }),

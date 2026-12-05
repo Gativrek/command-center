@@ -1,55 +1,40 @@
-// Shipping: the v1 page (SPECS 5). Render functions ported from v1 app.js
-// unchanged; the only difference is that a decision or undo asks the shell to
-// refresh (onWrite) instead of reloading the page itself.
+// Shipping (SPECS 5): Last mile, the shipped shelf, proof of work, the
+// ladder, research and watched roots. A decision or undo asks the shell to
+// refresh (onWrite).
 
 import { $, el, plural, toast } from '../dom.js';
 import { cc } from '../cc.js';
+import { renderLastMileList } from '../components/lastmile.js';
+import { renderShelf } from '../components/shelf.js';
 
 let onWrite = async () => {};
 
 /* ── Render ───────────────────────────────────────────────────────────────── */
 
-function renderLastMile(items) {
-  const host = $('#lastmile');
-  host.replaceChildren();
+/** "2 papers + 3 accepted"-style cell for the proof grid. */
+function cell(label, value, extra) {
+  const c = el('div', 'proof-cell');
+  const v = el('div', 'proof-cell-value', value);
+  if (extra) v.append(' ', el('span', 'muted', extra));
+  c.append(el('div', 'proof-cell-label', label), v);
+  return c;
+}
 
-  if (!items.length) {
-    const clear = el('div', 'clear');
-    clear.append(
-      el('b', null, 'All clear'),
-      el('span', null, 'Nothing finished is sitting unshipped. This is the state to keep it in.')
-    );
-    host.append(clear);
-    return;
-  }
-
-  for (const item of items) {
-    const row = el('div', 'item');
-
-    const count = el('div', 'count');
-    count.append(
-      el('b', null, item.days ?? '—'),
-      el('span', null, item.days === 1 ? 'day still' : 'days still')
-    );
-
-    const body = el('div', 'item-body');
-    body.append(el('h3', null, item.title));
-    if (item.blocker) body.append(el('p', 'blocker', item.blocker));
-
-    if (item.action && item.actionIsCommand) {
-      const cmd = el('div', 'cmd');
-      cmd.append(el('code', null, item.action));
-      body.append(cmd);
-    } else if (item.action) {
-      const step = el('div', 'step');
-      step.append(el('span', 'step-label', 'Next'), el('span', null, item.action));
-      body.append(step);
-    }
-    if (item.note) body.append(el('p', 'item-note', item.note));
-
-    row.append(count, body);
-    host.append(row);
-  }
+/**
+ * The compact proof card used on Overview: published repos as the loudest
+ * number, then papers, writing and NDA work (SPECS 8.1).
+ */
+export function proofCard(proof) {
+  const hero = el('div', 'proof-hero');
+  hero.append(el('b', null, String(proof.liveRepos)), el('span', null, proof.liveRepos === 1 ? 'published repo' : 'published repos'));
+  const grid = el('div', 'proof-cells');
+  const accepted = proof.writingAccepted?.length || 0;
+  grid.append(
+    cell('Papers', String(proof.writingPublished), accepted ? `+ ${accepted} accepted` : null),
+    cell('In writing', proof.writingInProgress.length ? proof.writingInProgress.map((w) => w.split(':')[0]).join(', ') : 'None'),
+    cell('Under NDA', proof.hiddenByNda.length ? `${proof.hiddenByNda.length} ${proof.hiddenByNda.length === 1 ? 'body' : 'bodies'} of work` : 'None'),
+  );
+  return [hero, grid];
 }
 
 function metric(value, label) {
@@ -58,164 +43,139 @@ function metric(value, label) {
   return node;
 }
 
+function listing(title, items) {
+  const box = el('div', 'listing');
+  box.append(el('h4', null, title));
+  const ul = el('ul');
+  for (const w of items) ul.append(el('li', null, w));
+  box.append(ul);
+  return box;
+}
+
 function renderProof(proof) {
   const host = $('#proof');
   host.replaceChildren();
 
   const metrics = el('div', 'metrics');
+  const accepted = proof.writingAccepted?.length || 0;
   metrics.append(
     // "Published", not "public": offline we can see a remote exists, not that
-    // the remote is public. Enable the GitHub check to verify the real number.
+    // the remote is public.
     metric(proof.liveRepos, 'published repos'),
-    // Deliberately the public count, not the total. This panel measures what's
-    // visible; counting private commits here would flatter and mislead.
-    metric(proof.publicCommitsThisMonth, 'public commits this month'),
-    metric(proof.writingPublished, 'published writing')
+    metric(proof.writingPublished, 'papers published'),
+    metric(accepted, 'accepted, not yet published'),
   );
   host.append(metrics);
 
   const hidden = proof.commitsThisMonth - proof.publicCommitsThisMonth;
-  if (hidden > 0) {
-    host.append(
-      el('p', 'sub', `${proof.commitsThisMonth} commits this month across all repos — ${hidden} of them in private repos, where no one can see them.`)
-    );
+  if (proof.commitsThisMonth > 0) {
+    host.append(el('p', 'sub', hidden > 0
+      ? `${proof.commitsThisMonth} commits this month, ${hidden} of them in private repos.`
+      : `${proof.commitsThisMonth} commits this month, all in published repos.`));
   }
-
-  if (proof.liveRepoNames.length) {
-    const live = el('div', 'listing');
-    live.append(el('h4', null, 'Clickable today'));
-    const ul = el('ul');
-    for (const name of proof.liveRepoNames) ul.append(el('li', null, name));
-    live.append(ul);
-    host.append(live);
-  }
-
-  if (proof.writingAccepted?.length) {
-    const acc = el('div', 'listing');
-    acc.append(el('h4', null, 'Accepted, awaiting publication'));
-    const ul = el('ul');
-    for (const w of proof.writingAccepted) ul.append(el('li', null, w));
-    acc.append(ul);
-    host.append(acc);
-  }
-
-  if (proof.writingInProgress.length) {
-    const wip = el('div', 'listing');
-    wip.append(el('h4', null, 'Written, not published'));
-    const ul = el('ul');
-    for (const w of proof.writingInProgress) ul.append(el('li', null, w));
-    wip.append(ul);
-    host.append(wip);
-  }
-
+  if (accepted) host.append(listing('Accepted, awaiting publication', proof.writingAccepted));
+  if (proof.writingInProgress.length) host.append(listing('In writing', proof.writingInProgress));
   if (proof.hiddenByNda.length) {
     const nda = el('div', 'nda');
-    nda.append(el('span', 'pill pill-hold', 'Invisible — NDA'));
-    nda.append(
-      el('p', null, `${proof.hiddenByNda.join(' · ')}. Real experience no one can verify. This is the gap the public repos above exist to close.`)
-    );
+    nda.append(el('span', 'pill pill-hold', 'Under NDA'), el('span', null, `${proof.hiddenByNda.join(', ')}.`));
     host.append(nda);
   }
 }
 
+const RUNG = {
+  done: ['Done', 'is-done'],
+  current: ['Here', 'is-here'],
+  next: ['Next', 'is-next'],
+  future: ['Later', 'is-later'],
+};
+
+/** The ladder as a staircase: each rung a step higher than the last (SPECS 5.4). */
 function renderLadder(rungs) {
   const host = $('#ladder');
   host.replaceChildren();
-
+  host.style.gridTemplateColumns = `repeat(${Math.max(1, rungs.length)}, minmax(0, 1fr))`;
   rungs.forEach((rung, i) => {
-    const li = el('li', rung.state);
-    li.append(el('div', 'rung-n', String(i + 1).padStart(2, '0')));
-
-    const body = el('div');
-    const head = el('div');
-    head.style.display = 'flex';
-    head.style.gap = '8px';
-    head.style.alignItems = 'center';
-    head.append(el('span', 'rung-name', rung.rung));
-    if (rung.state === 'current') head.append(el('span', 'pill pill-ok', 'Here'));
-    if (rung.state === 'done') head.append(el('span', 'pill pill-mute', 'Done'));
-    body.append(head);
-    if (rung.detail) body.append(el('p', 'rung-detail', rung.detail));
-
-    li.append(body);
+    const [label, cls] = RUNG[rung.state] || RUNG.future;
+    const li = el('li', `rung ${cls}`);
+    li.style.minHeight = `${84 + i * 28}px`;
+    if (rung.state === 'current') {
+      const dot = el('span', 'rung-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      li.append(dot);
+    }
+    const state = el('div', 'rung-state');
+    if (rung.state === 'done') {
+      state.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5.2l2.3 2.3L8.5 2.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+    }
+    state.append(label);
+    li.append(state, el('div', 'rung-name', rung.rung));
+    if (rung.detail) li.append(el('div', 'rung-detail', rung.detail));
     host.append(li);
   });
 }
 
 const RESEARCH_PILL = {
-  active: ['pill pill-ok', 'Active'],
-  complete: ['pill pill-hold', 'Done · unpublished'],
+  active: ['pill pill-accent', 'Active'],
+  complete: ['pill pill-hold', 'Done, unpublished'],
   published: ['pill pill-ok', 'Published'],
-  paused: ['pill pill-mute', 'Paused'],
+  paused: ['pill pill-quiet', 'Paused'],
 };
 
 function renderResearch(items) {
+  $('#research-panel').hidden = !items.length;
   const host = $('#research');
   host.replaceChildren();
-
   for (const item of items) {
-    const wrap = el('div');
-    const line = el('div', 'res');
+    const row = el('div', 'res');
+    const head = el('div', 'res-head');
     const [cls, label] = RESEARCH_PILL[item.state] || ['pill pill-mute', item.state];
-    line.append(el('span', null, item.title), el('span', cls, label));
-    wrap.append(line);
-    if (item.detail) wrap.append(el('p', 'res-detail', item.detail));
-    host.append(wrap);
+    head.append(el('b', null, item.title), el('span', cls, label));
+    row.append(head);
+    if (item.detail) row.append(el('p', 'res-detail', item.detail));
+    host.append(row);
   }
 }
 
 const WATCH_PILL = {
-  unversioned: ['pill pill-hold', 'Not in git'],
-  'local-git': ['pill pill-mute', 'Local git only'],
+  unversioned: ['pill pill-nogit', 'Not in git'],
+  'local-git': ['pill pill-local', 'Local git only'],
   published: ['pill pill-ok', 'Published'],
 };
 
 /**
- * Watched roots are reported, never judged — no counters, no stall colouring.
- * The one signal worth carrying is "not in git", because nothing can become
- * public proof-of-work until it's versioned.
+ * Watched roots are reported, never judged: no counters, no stall colouring.
+ * The summary table first; every folder behind a disclosure.
  */
 function renderWatched(items, summary) {
   const section = $('#watch-section');
   section.hidden = !items.length;
   if (!items.length) return;
 
-  $('#watch-title').textContent = 'Watched';
-  $('#watch-sub').textContent =
-    'Reported, never judged — nothing here counts as stalled. Promote one into config.json to start tracking it.';
+  $('#watch-sub').textContent = 'Reported, never judged. Promote one into config.json to track it.';
+  $('#watch-table tbody').replaceChildren(...summary.filter((r) => r.total).map((r) => {
+    const tr = el('tr');
+    tr.append(el('td', 'name', r.label), el('td', 'num', r.total), el('td', 'num', r.unversioned), el('td', 'num', r.published));
+    return tr;
+  }));
+  $('#watch-more-label').textContent = `All ${items.length} watched folders`;
 
   const host = $('#watched');
   host.replaceChildren();
-
-  // One group per watch root. Each root gets its own heading and counts, so
-  // projects from C:/Data/Projects never appear under the LaTeX heading.
   for (const root of summary) {
     const mine = items.filter((w) => w.root === root.path);
     if (!mine.length) continue;
-
     const group = el('div', 'watch-group');
-    const head = el('div', 'watch-group-head');
-    head.append(
-      el('h3', null, root.label),
-      el('span', null, `${root.total} · ${root.published} published · ${root.unversioned} not in git`)
-    );
-    group.append(head);
-
+    group.append(el('h3', 'watch-group-head', root.label));
     const grid = el('div', 'watch-grid');
     for (const item of mine) {
       const row = el('div', 'watch-row');
-
       const name = el('div', 'watch-name');
-      name.append(el('span', 'watch-dir', item.dir));
       const [cls, label] = WATCH_PILL[item.gitState];
-      name.append(el('span', cls, label));
-      row.append(name);
-
+      name.append(el('span', 'watch-dir', item.dir), el('span', cls, label));
       const meta = el('div', 'watch-meta');
-      meta.append(el('span', null, item.days == null ? '—' : `${item.days}d`));
+      meta.append(el('span', null, item.days == null ? '—' : `${item.days} d`));
       if (item.texFiles) meta.append(el('span', 'watch-files', `${item.texFiles} .tex`));
-      row.append(meta);
-
+      row.append(name, meta);
       grid.append(row);
     }
     group.append(grid);
@@ -228,11 +188,18 @@ const REPO_PILL = {
   private: 'pill pill-mute',
   'no-remote': 'pill pill-stall',
   unpushed: 'pill pill-stall',
+  unversioned: 'pill pill-nogit',
   missing: 'pill pill-hold',
   undeclared: 'pill pill-hold',
-  quiet: 'pill pill-mute',
-  local: 'pill pill-mute',
+  quiet: 'pill pill-quiet',
+  local: 'pill pill-local',
 };
+
+/** A repo's state pill. Published by evidence (a pushed remote) shows in blue. */
+export function repoPill(repo) {
+  const cls = repo.status === 'shipped' && repo.statusLabel !== 'Published' ? 'pill pill-accent' : REPO_PILL[repo.status] || 'pill pill-mute';
+  return el('span', cls, repo.statusLabel);
+}
 
 function renderUndeclared(items) {
   const host = $('#undeclared');
@@ -241,14 +208,9 @@ function renderUndeclared(items) {
   if (!items.length) return;
 
   const n = items.length;
-  const head = el('div', 'ask-head');
-  head.append(
-    el('span', 'pill pill-hold', 'Needs a decision'),
-    el('p', null,
-      `${n} ${plural(n, 'project')} ${n === 1 ? 'has' : 'have'} no remote and no entry in config.json. ` +
-      `To make one public, push it — it's picked up automatically. For the rest:`)
-  );
-  host.append(head);
+  host.append(el('p', 'ask-lead',
+    `${n} ${plural(n, 'project')} ${n === 1 ? 'has' : 'have'} no remote and no entry in config.json. ` +
+    'Push one to publish it; it is picked up on its own. For the rest:'));
 
   for (const item of items) {
     const row = el('div', 'ask-row');
@@ -256,7 +218,7 @@ function renderUndeclared(items) {
     const label = el('div', 'ask-name');
     label.append(el('b', null, item.dir));
     label.append(el('span', null,
-      item.days == null ? '' : `${item.git.isRepo ? 'git' : 'not in git'} · last touched ${item.days}d ago`));
+      item.days == null ? '' : `${item.git.isRepo ? 'In git' : 'Not in git'}, last touched ${item.days} d ago`));
     row.append(label);
 
     const actions = el('div', 'ask-actions');
@@ -312,14 +274,13 @@ function renderRepos(repos) {
     tr.append(el('td', 'name', repo.name));
 
     const state = el('td');
-    state.append(el('span', REPO_PILL[repo.status] || 'pill pill-mute', repo.statusLabel));
-    state.append(el('span', null, ''));
+    state.append(repoPill(repo));
     tr.append(state);
 
     tr.append(el('td', null, repo.git.branch || '—'));
     tr.append(el('td', 'num', repo.git.totalCommits ?? '—'));
     tr.append(el('td', 'num', repo.git.commitsThisMonth ?? '—'));
-    tr.append(el('td', 'num', repo.days == null ? '—' : `${repo.days}d`));
+    tr.append(el('td', 'num', repo.days == null ? '—' : `${repo.days} d`));
 
     body.append(tr);
   }
@@ -327,10 +288,29 @@ function renderRepos(repos) {
 
 /* ── Entry ────────────────────────────────────────────────────────────────── */
 
+function renderDecisions(state) {
+  const n = state.undeclared.length;
+  $('#decide-count').textContent = String(n);
+  $('#decide-text').textContent = n ? 'Below: keep it quiet, or decide it stays local.' : 'Nothing in a track root is waiting on you.';
+  for (const [key, status] of [['quiet', 'quiet'], ['local', 'local']]) {
+    const mine = state.repos.filter((r) => r.status === status);
+    $(`#${key}-count`).textContent = String(mine.length);
+    $(`#${key}-list`).replaceChildren(...mine.map((r) => {
+      const li = el('li');
+      li.append(el('span', null, r.name), el('span', 'muted', r.days == null ? '' : `${r.days} d`));
+      return li;
+    }));
+  }
+}
+
 export function renderShipping(state, { refresh }) {
   onWrite = refresh;
-  renderLastMile(state.lastMile);
+  renderLastMileList($('#lastmile'), state.lastMile, state.generatedAt);
+  renderDecisions(state);
   renderUndeclared(state.undeclared);
+  const shelf = state.proof.shelf || [];
+  $('#shelf-panel').hidden = !shelf.length;
+  if (shelf.length) renderShelf({ shelf: $('#shelf'), legend: $('#shelf-legend'), note: $('#shelf-note') }, shelf);
   renderWatched(state.watched, state.watchSummary);
   renderProof(state.proof);
   renderLadder(state.ladder);
@@ -339,15 +319,14 @@ export function renderShipping(state, { refresh }) {
 
   const gh = state.proof.github;
   $('#ghnote').textContent = !gh.enabled
-    ? 'Offline mode — no network calls.'
+    ? 'Offline: no network calls.'
     : gh.error
       ? `GitHub unreachable: ${gh.error}`
-      : `GitHub: ${gh.publicRepos} public repos · ${gh.stars} stars.`;
+      : `GitHub: ${gh.publicRepos} public repos, ${gh.stars} stars.`;
 }
 
-/** The v1 header stamp text. */
+/** The header stamp: when git was last read. */
 export function shippingStamp(state) {
-  const stalled = state.lastMile.length;
-  const at = new Date(state.generatedAt).toLocaleTimeString();
-  return stalled ? `${stalled} ${plural(stalled, 'item')} waiting · read ${at}` : `all clear · read ${at}`;
+  const at = new Date(state.generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return `Git read ${at}`;
 }

@@ -3,15 +3,18 @@
 
 import { $, el } from './dom.js';
 import { renderShipping, shippingStamp } from './views/shipping.js';
-import { initOverview, renderOverview, renderSuggestions } from './views/overview.js';
+import { initOverview, renderOverview, renderOverviewState, renderSuggestions } from './views/overview.js';
 import { initProjectView, showProject, leaveProject } from './views/project.js';
 import { initPlan, refreshPlan } from './views/plan.js';
 import { openNewProject } from './views/project-forms.js';
 import { initSettings, loadSettingsView } from './views/settings.js';
 import { initChat, toggleChat } from './components/chat.js';
+import { initSky } from './components/sky.js';
+import { initArtwork } from './components/artwork.js';
 import {
-  P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled,
+  P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled, hueClass,
 } from './projects.js';
+import { daysBetween } from './dates.js';
 import { cc } from './cc.js';
 
 /* ── Theme ─────────────────────────────────────────────────────────────────
@@ -37,6 +40,7 @@ $('#theme').addEventListener('click', () => {
 
 const ROUTES = { overview: 'Overview', shipping: 'Shipping', settings: 'Settings' };
 let lastView = null;
+const since = { text: null, gone: false };
 let inSetup = false;
 let hasData = false;
 
@@ -59,6 +63,9 @@ function route({ fresh = false } = {}) {
     if (link.dataset.route === key) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  // The since line belongs to the first look at Overview; leaving it retires the line (SPECS 8.7).
+  if (r.view !== 'overview' && since.text) since.gone = true;
+  $('#since').hidden = since.gone || !since.text || r.view !== 'overview' || inSetup;
   const title = r.view === 'project' ? findProject(r.id)?.name || 'Project' : ROUTES[r.view];
   $('#view-title').textContent = title;
   document.title = `${title} · Command Center`;
@@ -80,13 +87,19 @@ window.addEventListener('hashchange', () => route());
 const DOT_LABEL = { overdue: 'Something is overdue', soon: 'Due within 7 days' };
 
 function projectLink(p) {
-  const a = el('a', 'side-link side-project');
+  const a = el('a', `side-link side-project ${hueClass(p.id)}`);
   a.href = `#/p/${p.id}`;
   a.dataset.route = `p/${p.id}`;
-  const dot = el('span', `pdot${P.dots[p.id] ? ` pdot-${P.dots[p.id]}` : ''}`);
-  dot.setAttribute('aria-hidden', 'true');
+  const sq = el('span', 'psq');
+  sq.setAttribute('aria-hidden', 'true');
   if (P.dots[p.id]) a.title = DOT_LABEL[P.dots[p.id]];
-  a.append(dot, el('span', 'side-project-name', p.name));
+  a.append(sq, el('span', 'side-project-name', p.name));
+  if (p.deadline && P.today && !p.archived) {
+    const d = daysBetween(P.today, p.deadline);
+    const left = el('span', `side-left${d < 0 ? ' is-overdue' : ''}`, d < 0 ? `${-d} d over` : `${d} d`);
+    left.title = d < 0 ? `Deadline passed ${-d} days ago` : `${d} days to the deadline`;
+    a.append(left);
+  }
   return a;
 }
 
@@ -132,11 +145,18 @@ async function refreshOnce() {
 
   if (state.status === 'fulfilled') {
     renderShipping(state.value, { refresh });
+    renderOverviewState(state.value);
     $('#stamp').textContent = shippingStamp(state.value);
     $('#error').hidden = true;
     if (!hasData) {
       hasData = true;
       route();
+      cc.since.get().then(({ line }) => {
+        if (!line || since.gone) return;
+        since.text = line;
+        $('#since').textContent = line;
+        route();
+      }, () => {});
     }
   } else {
     const box = $('#error');
@@ -242,6 +262,8 @@ function showSetup(status) {
 
 /* ── Start ────────────────────────────────────────────────────────────────── */
 
+initSky();
+initArtwork();
 initOverview();
 initPlan();
 initProjectView();
