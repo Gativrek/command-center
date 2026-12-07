@@ -105,6 +105,7 @@ Shape unchanged from v1. The app writes to it only through the v1 decide/undo ac
       "roadmap": null,
       "notes": "",
       "archived": false,
+      "hue": 0,
       "milestones": [
         { "id": "m-7f3a", "title": "Results section", "start": "2026-12-01", "end": "2026-12-20",
           "done": false, "doneAt": null, "note": "" }
@@ -122,7 +123,8 @@ Rules:
 - `deadline`: optional `YYYY-MM-DD`.
 - `roadmap`: path relative to `folder`, or `null`. Set to `"ROADMAP.md"` at creation when that file exists at the folder root.
 - `milestones[]`: `title` and `end` required; `start` optional (a milestone with only `end` is a single-date milestone); `start <= end`. Ticking sets `done: true` and `doneAt` to today; unticking clears both. Milestone `id` is `m-` plus 4 random hex characters, unique within the project.
-- Array order of `projects` is the sidebar order.
+- Array order of `projects` is the sidebar order. The user changes it by dragging a project in the sidebar, by Alt+Up / Alt+Down on a focused one, or with Position in Edit project (6.7); main writes it with `moveProject(id, beforeId)`.
+- `hue`: optional whole number 0 to 5, the project's colour (section 4). A new project gets the least-used hue. A project without one shows the hue of its position, modulo 6; the first move writes every project's current hue in, so reordering never recolours anything.
 - All dates are local calendar dates, `YYYY-MM-DD`, with no time and no timezone conversion. "Today" is the local date.
 - `ignoredFolders`: normalized paths declined in the suggestions banner (6.9).
 - Fields the app does not know, at any level, are kept unchanged on every save.
@@ -160,10 +162,11 @@ Left sidebar:
 - **Overview** (default, `#/overview`)
 - **Shipping** (`#/shipping`)
 - divider, then **projects** (non-archived, in `projects.json` order, `#/p/<id>`; `#/p/<id>/m/<milestoneId>` opens the project with that milestone's edit row open), each with a status dot: red if anything is overdue, amber if a milestone or the deadline falls within 7 days, neutral otherwise. Main computes the dot (in `lib/projects.js`) and sends it with the projects; the renderer does not repeat the rule
+- **Archived**, a fold under the projects with their count, listing archived projects. Hidden when there are none; closed by default, and it stays open or closed as the user left it
 - **+ New project**
-- at the bottom: **Ask Claude** (opens the panel, section 9), **Settings** (`#/settings`), and an **Archived** disclosure listing archived projects
+- at the bottom: **Ask Claude** (opens the panel, section 9) and **Settings** (`#/settings`)
 
-Each project in the sidebar shows a small square in its hue (its position in `projects.json`, modulo 6) and the days to its deadline. Overview, Shipping, Ask Claude and Settings carry 14 px line icons.
+Each project in the sidebar shows a small square in its hue (3.3) and the days to its deadline. Active projects can be dragged into a new order; a line in the measure colour shows where it will land. Overview, Shipping, Ask Claude and Settings carry 14 px line icons.
 
 Shortcuts: Ctrl+1 Overview, Ctrl+2 Shipping, Ctrl+K Ask Claude, F5 refresh. They are not printed in the sidebar.
 
@@ -218,7 +221,7 @@ One book per published project (`proof.shelf` from `buildState`). Thickness is c
 
 ### 6.1 Header
 
-The page header shows the project's hue badge, name and folder path, with **Open folder** (`shell.openPath`) and **Edit** (6.7).
+The page header shows the project's hue badge, name and folder path, with **Open folder** (`shell.openPath`), **Archive** / **Unarchive** (a toast offers Undo) and **Edit** (6.7).
 
 The right column starts with **Repository**, a list of facts: branch, status (uncommitted changes, commits ahead), remote (a link when it is a GitHub remote), commits, last commit, and deadline with a countdown ("in 23 days", "today", "overdue by 4 days"). A missing folder or a project without git says so in the list.
 
@@ -260,7 +263,7 @@ A plain textarea, saved on blur.
 
 ### 6.7 Edit project
 
-Name, folder (folder picker, or clear), deadline (or clear), roadmap file (dropdown of `.md` files at the folder root, plus None), **Archive** / **Unarchive**, **Delete** (confirmation; removes the entry only, never files). `id` is not editable.
+Name, folder (folder picker, or clear), deadline (or clear), roadmap file (dropdown of `.md` files at the folder root, plus None), **Position** ("2 of 5", the sidebar order among active projects; shown for an active project when there are two or more), **Archive** / **Unarchive**, **Delete** (confirmation; removes the entry only, never files). `id` is not editable.
 
 ### 6.8 New project
 

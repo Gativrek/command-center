@@ -2,7 +2,7 @@
 
 import { el, toast } from '../dom.js';
 import { openModal, confirmModal, field, textInput, dateInput, folderInput } from '../components/modal.js';
-import { P, change, allProjects } from '../projects.js';
+import { P, change, allProjects, activeProjects, beforeIdFor } from '../projects.js';
 
 /** Mirrors lib/projects.js slugify: "Ação Física 2027!" → "acao-fisica-2027". */
 function slugify(name) {
@@ -113,14 +113,27 @@ export function openEditProject(project, info) {
 
   const roadmapField = field('Roadmap', roadmapIn);
   roadmapField.append(roadmapHint);
+
+  // Position in the sidebar, the single-click way to reorder (dragging is the other).
+  const ids = activeProjects().map((p) => p.id);
+  const from = ids.indexOf(project.id);
+  const positionIn = el('select', 'input');
+  ids.forEach((_, i) => {
+    const o = el('option', null, `${i + 1} of ${ids.length}`);
+    o.value = String(i);
+    positionIn.append(o);
+  });
+  positionIn.value = String(from);
+
   const body = el('div', 'modal-body');
   body.append(
     field('Name', nameIn),
     field('Folder', folderIn.node),
     field('Deadline', deadlineIn, 'Optional.'),
     roadmapField,
-    el('p', 'field-hint', `Id: ${project.id} (never changes)`),
   );
+  if (from >= 0 && ids.length > 1) body.append(field('Position', positionIn, 'Order in the sidebar. You can also drag it there.'));
+  body.append(el('p', 'field-hint', `Id: ${project.id} (never changes)`));
 
   const run = async (m, fn, after) => {
     m.setError('');
@@ -174,7 +187,11 @@ export function openEditProject(project, info) {
           const patch = { name: nameIn.value, folder, deadline: deadlineIn.value || null };
           if (!roadmapIn.disabled) patch.roadmap = roadmapIn.value || null;
           else if ((folder || null) !== (project.folder || null)) patch.roadmap = null;
-          return run(m, () => cc.projects.update({ baseVersion: base, id: project.id, patch }));
+          const to = Number(positionIn.value);
+          return run(m, async () => {
+            const { version } = await cc.projects.update({ baseVersion: base, id: project.id, patch });
+            if (from >= 0 && to !== from) await cc.projects.move({ baseVersion: version, id: project.id, beforeId: beforeIdFor(ids, project.id, to) });
+          });
         },
       },
     ],

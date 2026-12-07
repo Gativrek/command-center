@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validate, slugify, uniqueId, cleanFolder, createProject, updateProject, deleteProject, ignoreFolder,
+  validate, slugify, uniqueId, cleanFolder, createProject, updateProject, deleteProject, ignoreFolder, moveProject, hueOf,
   projectDot, suggestions, emptyProjects, ProjectError,
   addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, newMilestoneId,
 } from '../lib/projects.js';
@@ -63,7 +63,7 @@ test('createProject builds the entry and a unique id', () => {
   assert.equal(a.id, 'momenta');
   assert.deepEqual(a.data.projects[0], {
     id: 'momenta', name: 'Momenta', folder: 'C:/Data/Claude/momenta', deadline: null, roadmap: 'ROADMAP.md',
-    notes: '', archived: false, milestones: [],
+    notes: '', archived: false, hue: 0, milestones: [],
   });
   const b = createProject(a.data, { name: 'momenta', deadline: '2027-01-15', roadmap: 'ROADMAP.md' });
   assert.equal(b.id, 'momenta-2');
@@ -181,4 +181,39 @@ test('setMilestoneDone ticks with today and unticks clearing both', () => {
 test('deleteMilestone removes only that milestone', () => {
   const base = file([proj({ milestones: [ms(), ms({ id: 'm-0002', title: 'Intro' })] })]);
   assert.deepEqual(deleteMilestone(base, 'plans-2027', 'm-0001').projects[0].milestones.map((m) => m.id), ['m-0002']);
+});
+
+/* ── Order and hue ───────────────────────────────────────────────────────── */
+
+const named = (...ids) => file(ids.map((id) => proj({ id, name: id })));
+const order = (data) => data.projects.map((p) => p.id);
+
+test('moveProject puts a project before another, or at the end', () => {
+  const data = named('a', 'b', 'c', 'd');
+  assert.deepEqual(order(moveProject(data, 'c', 'a')), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(order(moveProject(data, 'a', 'd')), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(order(moveProject(data, 'b', null)), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(order(data), ['a', 'b', 'c', 'd'], 'the input is not changed');
+  assert.throws(() => moveProject(data, 'a', 'a'), ProjectError);
+  assert.throws(() => moveProject(data, 'x', 'a'), /No project with id "x"/);
+  assert.throws(() => moveProject(data, 'a', 'x'), /No project with id "x"/);
+});
+
+test('moveProject keeps every hue the projects showed before the move', () => {
+  const data = named('a', 'b', 'c');
+  const before = Object.fromEntries(data.projects.map((p, i) => [p.id, hueOf(data.projects, i)]));
+  const moved = moveProject(data, 'c', 'a');
+  for (const p of moved.projects) assert.equal(p.hue, before[p.id]);
+  assert.equal(validate(moved), null);
+});
+
+test('createProject gives the least-used hue; validate checks hue', () => {
+  const data = named('a', 'b');   // hues 0 and 1 by position
+  const { data: next, id } = createProject(data, { name: 'Third', folder: null, deadline: null });
+  assert.equal(next.projects.find((p) => p.id === id).hue, 2);
+  const moved = moveProject(next, id, 'a');
+  assert.equal(hueOf(moved.projects, 0), 2, 'a moved project keeps its hue');
+  assert.match(validate(file([proj({ hue: 6 })])), /hue must be a whole number from 0 to 5/);
+  assert.match(validate(file([proj({ hue: 1.5 })])), /hue/);
+  assert.equal(validate(file([proj({ hue: 5 })])), null);
 });

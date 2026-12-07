@@ -37,13 +37,20 @@ export async function loadSuggestions() {
 export const allProjects = () => P.data?.projects || [];
 export const activeProjects = () => allProjects().filter((p) => !p.archived);
 export const archivedProjects = () => allProjects().filter((p) => p.archived);
+/** Where `beforeId` must point to put `id` at `to` (0-based) among the active projects `ids`. */
+export function beforeIdFor(ids, id, to) {
+  const rest = ids.filter((x) => x !== id);
+  return rest[to] ?? null;
+}
 export const findProject = (id) => allProjects().find((p) => p.id === id) || null;
 export const editingDisabled = () => !!P.invalid || !P.data;
 
-/** The project's named hue (SPECS 4): fixed by its place in projects.json, six hues in turn. */
+/** The project's named hue (SPECS 4): its stored hue, else its place in projects.json, six hues in turn. Mirrors lib/projects.js hueOf. */
 export const hueClass = (id) => {
-  const i = allProjects().findIndex((p) => p.id === id);
-  return `hue-${(i < 0 ? 0 : i) % 6}`;
+  const list = allProjects();
+  const i = list.findIndex((p) => p.id === id);
+  const p = list[i];
+  return `hue-${Number.isInteger(p?.hue) ? p.hue : Math.max(0, i) % 6}`;
 };
 
 /**

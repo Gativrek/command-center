@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('cc', {
     create: ({ baseVersion, name, folder, deadline }) => call('cc:projects.create', { baseVersion, name, folder, deadline }),
     update: ({ baseVersion, id, patch }) => call('cc:projects.update', { baseVersion, id, patch }),
     remove: ({ baseVersion, id }) => call('cc:projects.delete', { baseVersion, id }),
+    move: ({ baseVersion, id, beforeId }) => call('cc:projects.move', { baseVersion, id, beforeId }),
     ignore: ({ baseVersion, folder }) => call('cc:projects.ignore', { baseVersion, folder }),
     suggestions: () => call('cc:suggestions.get'),
   },

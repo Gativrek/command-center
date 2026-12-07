@@ -1,7 +1,7 @@
 // The shell: theme, routes, shortcuts, setup and refresh (SPECS 3.5, 4).
 // Views draw themselves; this decides which one shows and when data reloads.
 
-import { $, el } from './dom.js';
+import { $, el, toast } from './dom.js';
 import { renderShipping, shippingStamp } from './views/shipping.js';
 import { initOverview, renderOverview, renderOverviewState, renderSuggestions } from './views/overview.js';
 import { initProjectView, showProject, leaveProject } from './views/project.js';
@@ -12,7 +12,7 @@ import { initChat, toggleChat } from './components/chat.js';
 import { initSky } from './components/sky.js';
 import { initArtwork } from './components/artwork.js';
 import {
-  P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled, hueClass,
+  P, loadProjects, loadSuggestions, onProjectsChanged, activeProjects, archivedProjects, findProject, editingDisabled, hueClass, change, beforeIdFor,
 } from './projects.js';
 import { daysBetween } from './dates.js';
 import { cc } from './cc.js';
@@ -90,6 +90,11 @@ function projectLink(p) {
   const a = el('a', `side-link side-project ${hueClass(p.id)}`);
   a.href = `#/p/${p.id}`;
   a.dataset.route = `p/${p.id}`;
+  a.dataset.id = p.id;
+  if (!p.archived && !editingDisabled()) {
+    a.draggable = true;
+    a.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+  }
   const sq = el('span', 'psq');
   sq.setAttribute('aria-hidden', 'true');
   if (P.dots[p.id]) a.title = DOT_LABEL[P.dots[p.id]];
@@ -104,11 +109,15 @@ function projectLink(p) {
 }
 
 function paintProjects() {
+  // A repaint replaces the links; keep keyboard focus on the same project.
+  const focused = document.activeElement?.closest?.('.side-project')?.dataset.id;
   const active = activeProjects();
   $('#side-projects').replaceChildren(...(active.length ? active.map(projectLink) : [el('p', 'side-empty', P.invalid ? 'projects.json needs fixing' : 'No projects yet')]));
   const archived = archivedProjects();
   $('#side-archived').hidden = !archived.length;
+  $('#side-archived-count').textContent = String(archived.length);
   $('#side-archived-list').replaceChildren(...archived.map(projectLink));
+  if (focused) document.querySelector(`.side-project[data-id="${focused}"]`)?.focus();
   $('#new-project').disabled = editingDisabled();
 
   const banner = $('#projects-error');
@@ -121,6 +130,89 @@ function paintProjects() {
 
 onProjectsChanged(paintProjects);
 onProjectsChanged(refreshPlan);
+
+/* ── Project order (SPECS 4) ──────────────────────────────────────────────
+   Drag a project in the sidebar, or Alt+Up / Alt+Down on a focused one. Edit
+   project has the same as a Position list, for a single click. */
+
+async function moveProjectTo(id, beforeId, { announce = false } = {}) {
+  const p = findProject(id);
+  if (!p || editingDisabled()) return;
+  try {
+    await change(() => cc.projects.move({ baseVersion: P.version, id, beforeId }));
+    if (announce) {
+      const ids = activeProjects().map((x) => x.id);
+      toast(`${p.name} moved to ${ids.indexOf(id) + 1} of ${ids.length}.`);
+    }
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+const sideList = $('#side-projects');
+let dragId = null;
+
+function clearDrop() {
+  for (const a of sideList.querySelectorAll('.drop-before, .drop-after')) a.classList.remove('drop-before', 'drop-after');
+}
+
+sideList.addEventListener('keydown', (e) => {
+  const a = e.target.closest?.('.side-project[draggable="true"]');
+  if (!a || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const ids = activeProjects().map((x) => x.id);
+  const to = ids.indexOf(a.dataset.id) + (e.key === 'ArrowUp' ? -1 : 1);
+  if (to < 0 || to >= ids.length) return;
+  moveProjectTo(a.dataset.id, beforeIdFor(ids, a.dataset.id, to), { announce: true });
+});
+
+sideList.addEventListener('dragstart', (e) => {
+  const a = e.target.closest?.('.side-project[draggable="true"]');
+  if (!a) return;
+  dragId = a.dataset.id;
+  a.classList.add('is-dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', a.dataset.id);
+});
+
+sideList.addEventListener('dragover', (e) => {
+  if (!dragId) return;
+  const a = e.target.closest?.('.side-project[draggable="true"]');
+  if (!a) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const r = a.getBoundingClientRect();
+  const after = e.clientY > r.top + r.height / 2;
+  clearDrop();
+  if (a.dataset.id !== dragId) a.classList.add(after ? 'drop-after' : 'drop-before');
+});
+
+sideList.addEventListener('drop', (e) => {
+  if (!dragId) return;
+  const a = e.target.closest?.('.side-project[draggable="true"]');
+  e.preventDefault();
+  const id = dragId;
+  const after = a?.classList.contains('drop-after');
+  clearDrop();
+  if (!a || a.dataset.id === id) return;
+  const ids = activeProjects().map((x) => x.id);
+  const target = ids.indexOf(a.dataset.id);
+  let to = after ? target + 1 : target;
+  if (ids.indexOf(id) < to) to -= 1;   // removing it first shifts the rest up
+  if (to === ids.indexOf(id)) return;
+  moveProjectTo(id, beforeIdFor(ids, id, to));
+});
+
+sideList.addEventListener('dragend', () => {
+  dragId = null;
+  clearDrop();
+  sideList.querySelector('.is-dragging')?.classList.remove('is-dragging');
+});
+
+/* Archived: a fold under the projects that remembers whether it was open. */
+const archivedFold = $('#side-archived');
+archivedFold.open = localStorage.getItem('archivedOpen') === '1';
+archivedFold.addEventListener('toggle', () => localStorage.setItem('archivedOpen', archivedFold.open ? '1' : '0'));
 
 $('#new-project').addEventListener('click', () => { if (!editingDisabled()) openNewProject(); });
 

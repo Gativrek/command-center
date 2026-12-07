@@ -21,16 +21,16 @@
     <a class="side-link" href="#/shipping" data-route="shipping"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 2.5H2v9.5h9.5V8.5M8 1.5h4.5V6M12.5 1.5 6.5 7.5" fill="none" stroke="currentColor"/></svg>Shipping</a>
     <div class="side-divider" aria-hidden="true"></div>
     <div id="side-projects" class="side-projects"></div>
+    <details id="side-archived" class="side-archived" hidden>
+      <summary><span>Archived</span><span id="side-archived-count" class="side-count"></span></summary>
+      <div id="side-archived-list" class="side-archived-list"></div>
+    </details>
     <button id="new-project" type="button" class="side-new">+ New project</button>
     <div class="side-spacer">
       <button id="art" type="button" class="art" hidden><span class="art-pic" id="art-pic"></span></button>
     </div>
     <button id="side-ask" type="button" class="side-link side-ask" aria-controls="chat" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3h10v6H6l-3 3V9H2z" fill="none" stroke="currentColor"/></svg>Ask Claude</button>
     <a class="side-link" href="#/settings" data-route="settings"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="2.5" fill="none" stroke="currentColor"/><path d="M7 1v2M7 11v2M1 7h2M11 7h2" stroke="currentColor"/></svg>Settings</a>
-    <details id="side-archived" class="side-archived" hidden>
-      <summary>Archived</summary>
-      <div id="side-archived-list"></div>
-    </details>
   </nav>
 
   <div class="content">
@@ -48,6 +48,7 @@
       <div class="bar-meta">
         <span id="view-actions" class="view-actions" hidden>
           <button id="p-open" type="button" class="ghost">Open folder</button>
+          <button id="p-archive" type="button" class="ghost">Archive</button>
           <button id="p-edit" type="button" class="ghost">Edit</button>
         </span>
         <span id="stamp" class="stamp">Reading git…</span>
@@ -155,7 +156,7 @@
       </section>
 
       <section id="view-project" class="view" data-view="project" hidden>
-        <p class="sub" id="p-archived" hidden>Archived. It stays out of Overview and the sidebar until you unarchive it.</p>
+        <p class="sub" id="p-archived" hidden>Archived. It stays out of Overview and sits under Archived in the sidebar until you unarchive it.</p>
         <div class="p-grid">
           <div class="p-col">
             <section class="panel" id="p-timeline">

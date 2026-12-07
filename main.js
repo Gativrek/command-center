@@ -16,7 +16,7 @@ import { buildState, mapLimit, CONCURRENCY } from './lib/derive.js';
 import { sinceLine } from './lib/since.js';
 import { readProject, git as runGit } from './lib/git.js';
 import {
-  validate, emptyProjects, createProject, updateProject, deleteProject, ignoreFolder, projectDot, suggestions,
+  validate, emptyProjects, createProject, updateProject, moveProject, deleteProject, ignoreFolder, projectDot, suggestions,
   addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, ProjectError,
 } from './lib/projects.js';
 import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError } from './lib/docs.js';
@@ -415,6 +415,9 @@ handle('cc:projects.create', (args) => changeProjects(args, (data) => {
 }));
 
 handle('cc:projects.update', (args) => changeProjects(args, (data) => updateProject(data, str(args.id, 'Project id'), args.patch)));
+
+handle('cc:projects.move', (args) => changeProjects(args, (data) => moveProject(data, str(args.id, 'Project id'),
+  args.beforeId == null ? null : str(args.beforeId, 'Project id'))));
 
 handle('cc:projects.delete', (args) => changeProjects(args, (data) => deleteProject(data, str(args.id, 'Project id'))));
 

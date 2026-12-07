@@ -3,7 +3,7 @@
 
 import { marked } from '/vendor/marked.js';
 import DOMPurify from '/vendor/dompurify.js';
-import { $, el, plural } from '../dom.js';
+import { $, el, plural, toast } from '../dom.js';
 import { markdownToNode } from '../markdown.js';
 import { dueText, longDate } from '../dates.js';
 import { P, change, findProject, editingDisabled, hueClass, CONFLICT_MESSAGE } from '../projects.js';
@@ -68,6 +68,8 @@ function paintHeader(p) {
   $('#view-actions').hidden = false;
   $('#p-archived').hidden = !p.archived;
   $('#p-edit').disabled = editingDisabled();
+  $('#p-archive').textContent = p.archived ? 'Unarchive' : 'Archive';
+  $('#p-archive').disabled = editingDisabled();
   const gone = info && infoFor === p.id && p.folder && !info.folderExists;
   $('#p-open').hidden = !p.folder || !!gone;
 
@@ -684,6 +686,17 @@ export function initProjectView() {
   initDocs();
   $('#p-open').addEventListener('click', () => {
     if (currentId) cc.project.openFolder(currentId).catch((e) => alertLine($('#p-facts'), e.message));
+  });
+  $('#p-archive').addEventListener('click', async () => {
+    const p = findProject(currentId);
+    if (!p || editingDisabled()) return;
+    const setArchived = (archived) => change(() => cc.projects.update({ baseVersion: P.version, id: p.id, patch: { archived } }));
+    try {
+      await setArchived(!p.archived);
+      toast(p.archived ? `${p.name} is back in the sidebar.` : `${p.name} archived.`, () => setArchived(p.archived).catch((e) => toast(e.message)));
+    } catch (err) {
+      toast(err.message);
+    }
   });
   $('#p-edit').addEventListener('click', () => {
     const p = findProject(currentId);

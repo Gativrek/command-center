@@ -27,7 +27,7 @@ All colours are tokens in `public/style.css`. Light and dark share names; dark i
 | Hold | `--hold` (+ `-soft`, `-line`) | `#8a5a12` | Waiting on a decision |
 | Done | `--ok` (+ `-soft`, `-line`) | `#276b46` | Done, published, added lines |
 
-Project hues: `.hue-0` to `.hue-5` set `--hue`, `--hue-soft`, `--hue-ink`. A project's hue is its position in `projects.json` modulo 6 (`hueClass`); titles without a project use a string hash (`hueFor`). Hues mark identity only (sidebar square, badge, timeline lane); they never carry state.
+Project hues: `.hue-0` to `.hue-5` set `--hue`, `--hue-soft`, `--hue-ink`. A project's hue is its stored `hue`, else its position in `projects.json` modulo 6 (`hueClass`); moving a project never changes it; titles without a project use a string hash (`hueFor`). Hues mark identity only (sidebar square, badge, timeline lane); they never carry state.
 
 Languages on the shelf use GitHub's language colours, the one place outside colours appear.
 
@@ -48,7 +48,7 @@ Languages on the shelf use GitHub's language colours, the one place outside colo
 
 ## Components
 
-- **Sidebar**: logo (`public/logo.png`), line icons at 14 px with `currentColor` strokes, project rows with a hue square and days to deadline, the artwork corner, then Ask Claude and Settings. No shortcut hints.
+- **Sidebar**: logo (`public/logo.png`), line icons at 14 px with `currentColor` strokes, project rows with a hue square and days to deadline (drag to reorder; a 2 px measure-colour line marks the drop), the Archived fold with its count, the artwork corner, then Ask Claude and Settings. No shortcut hints.
 - **Header**: sky band behind the title (dawn, day, dusk, night; four pixel satellites), title, optional subline and since line, then actions and the git stamp on the right. On a project, a hue badge with the initial and the folder path.
 - **Last mile entry**: badge, title, note, blocked pill, day count, then a dimension line (arrowheads at both ends, last commit date to Today) on one shared scale.
 - **Facts list**: `dl` grid, mono capital labels on the left, values on the right, soft row rules.
