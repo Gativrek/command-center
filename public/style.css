@@ -989,14 +989,16 @@ td.name { color: var(--ink); font-weight: 500; }
 
 .ms-list { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line-soft); }
 .ms-row {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: flex-start; gap: 10px;
   padding: 7px 4px; border-bottom: 1px solid var(--line-soft); font-size: 13.5px;
 }
-.ms-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; cursor: pointer; }
-.ms-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ms-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ms-note { font-size: 12px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-row input[type="checkbox"] { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--accent); flex: none; cursor: pointer; }
+.ms-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-title { overflow-wrap: anywhere; }
+.ms-note { font-size: 12px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.ms-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; }
 .ms-when { font-family: var(--mono); font-size: 11.5px; color: var(--ink-mid); white-space: nowrap; }
+.ms-actions { display: flex; gap: 6px; flex: none; }
 .ms-done .ms-title { color: var(--ink-dim); text-decoration: line-through; }
 .ms-overdue .ms-title { color: var(--stall); }
 .ms-row.is-busy { opacity: 0.6; pointer-events: none; }

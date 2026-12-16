@@ -206,7 +206,14 @@ function viewRow(p, m) {
     const yes = await confirmModal({ title: 'Delete milestone?', message: `"${m.title}" will be removed from projects.json.`, confirmLabel: 'Delete milestone', danger: true });
     if (yes) act(li, () => cc.milestones.remove({ baseVersion: P.version, id: p.id, milestoneId: m.id }));
   });
-  li.append(tick, text, when, status, edit, del);
+  // Title (and note) with the dates under it; the actions stay on the right,
+  // so a 400 px column never pushes them out of the panel.
+  const meta = el('div', 'ms-meta');
+  meta.append(when, status);
+  text.append(meta);
+  const actions = el('div', 'ms-actions');
+  actions.append(edit, del);
+  li.append(tick, text, actions);
   return li;
 }
 
