@@ -1,7 +1,7 @@
 {
   "name": "command-center",
   "productName": "Command Center",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "private": true,
   "description": "Personal command center — tracks what's finished but not shipped, and what's publicly visible.",
   "author": "Gabriel Vieira",
