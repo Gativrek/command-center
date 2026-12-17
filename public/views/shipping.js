@@ -264,11 +264,77 @@ async function undo(item) {
   }
 }
 
+/* All repos can be sorted by any column (click a header; again to reverse).
+   Missing values sit at the bottom either way. The choice is remembered. */
+const SORT_KEY = 'reposSort';
+const COLUMNS = {
+  name: { get: (r) => r.name, first: 'ascending' },
+  state: { get: (r) => r.statusLabel, first: 'ascending' },
+  branch: { get: (r) => r.git.branch, first: 'ascending' },
+  commits: { get: (r) => r.git.totalCommits, first: 'descending' },
+  month: { get: (r) => r.git.commitsThisMonth, first: 'descending' },
+  last: { get: (r) => r.days, first: 'ascending' },   // fewest days: the latest commit first
+};
+let shownRepos = [];
+let sort = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SORT_KEY));
+    return COLUMNS[s?.key] && ['ascending', 'descending'].includes(s.dir) ? s : null;
+  } catch {
+    return null;
+  }
+})();
+
+/** Quiet repos always sit at the bottom, whatever the sort. */
+export function sortRepos(repos, by) {
+  const quiet = (r) => r.status === 'quiet';
+  if (!by) return [...repos.filter((r) => !quiet(r)), ...repos.filter(quiet)];
+  const { get } = COLUMNS[by.key];
+  const sign = by.dir === 'ascending' ? 1 : -1;
+  const text = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  return [...repos].sort((a, b) => {
+    if (quiet(a) !== quiet(b)) return quiet(a) - quiet(b);
+    const x = get(a);
+    const y = get(b);
+    const gone = (v) => v == null || v === '';
+    if (gone(x) || gone(y)) return gone(x) - gone(y);
+    return sign * (typeof x === 'number' && typeof y === 'number' ? x - y : text.compare(String(x), String(y)));
+  });
+}
+
+function paintSortHeaders() {
+  for (const b of document.querySelectorAll('#repos .th-sort')) {
+    const th = b.closest('th');
+    if (sort?.key === b.dataset.sort) th.setAttribute('aria-sort', sort.dir);
+    else th.removeAttribute('aria-sort');
+  }
+}
+
+let sortWired = false;
+function wireSort() {
+  if (sortWired) return;
+  sortWired = true;
+  $('#repos thead').addEventListener('click', (e) => {
+    const b = e.target.closest('.th-sort');
+    if (!b) return;
+    const key = b.dataset.sort;
+    const dir = sort?.key === key
+      ? (sort.dir === 'ascending' ? 'descending' : 'ascending')
+      : COLUMNS[key].first;
+    sort = { key, dir };
+    localStorage.setItem(SORT_KEY, JSON.stringify(sort));
+    renderRepos(shownRepos);
+  });
+}
+
 function renderRepos(repos) {
+  wireSort();
+  shownRepos = repos;
+  paintSortHeaders();
   const body = $('#repos tbody');
   body.replaceChildren();
 
-  for (const repo of repos) {
+  for (const repo of sortRepos(repos, sort)) {
     const tr = el('tr');
 
     tr.append(el('td', 'name', repo.name));
@@ -292,7 +358,8 @@ function renderDecisions(state) {
   const n = state.undeclared.length;
   $('#decide-count').textContent = String(n);
   $('#decide-text').textContent = n ? 'Below: keep it quiet, or decide it stays local.' : 'Nothing in a track root is waiting on you.';
-  for (const [key, status] of [['quiet', 'quiet'], ['local', 'local']]) {
+  // Quiet repos are listed only at the bottom of All repos.
+  for (const [key, status] of [['local', 'local']]) {
     const mine = state.repos.filter((r) => r.status === status);
     $(`#${key}-count`).textContent = String(mine.length);
     $(`#${key}-list`).replaceChildren(...mine.map((r) => {

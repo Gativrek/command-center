@@ -762,7 +762,7 @@ main {
 .dim-labels { display: flex; justify-content: space-between; gap: 12px; margin-top: 2px; font: 11px var(--mono); text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
 
 /* Decisions strip under Shipping's Last mile. */
-.decide-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line-soft); }
+.decide-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line-soft); }
 .decide-cell { padding: 12px 14px; min-width: 0; }
 .decide-cell + .decide-cell { border-left: 1px solid var(--line-soft); }
 .decide-head { display: flex; justify-content: space-between; gap: 8px; list-style: none; }
@@ -911,6 +911,19 @@ td {
 tr:last-child td { border-bottom: none; }
 
 td.name { color: var(--ink); font-weight: 500; }
+
+/* Sortable headers: the button fills the cell; the arrow shows on the sorted column. */
+.th-sort {
+  appearance: none; background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+}
+.th-sort:hover { color: var(--ink); }
+.th-sort::after { content: ''; width: 8px; text-align: left; }
+th[aria-sort] .th-sort { color: var(--ink); }
+th[aria-sort="ascending"] .th-sort::after { content: '\2191'; }
+th[aria-sort="descending"] .th-sort::after { content: '\2193'; }
+th.num .th-sort { flex-direction: row-reverse; }
 .num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* ── Footer / error ───────────────────────────────────────────────────────── */

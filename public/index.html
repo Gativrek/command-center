@@ -326,10 +326,6 @@
               <div class="decide-head"><span class="decide-name is-hold">Needs a decision</span><span id="decide-count" class="decide-count"></span></div>
               <p id="decide-text" class="decide-text"></p>
             </div>
-            <details class="decide-cell" id="quiet-cell">
-              <summary class="decide-head"><span class="decide-name">Quiet</span><span id="quiet-count" class="decide-count"></span></summary>
-              <ul id="quiet-list" class="decide-list"></ul>
-            </details>
             <details class="decide-cell" id="local-cell">
               <summary class="decide-head"><span class="decide-name">Local only</span><span id="local-count" class="decide-count"></span></summary>
               <ul id="local-list" class="decide-list"></ul>
@@ -388,12 +384,12 @@
             <table id="repos">
               <thead>
                 <tr>
-                  <th scope="col">Repo</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Branch</th>
-                  <th scope="col" class="num">Commits</th>
-                  <th scope="col" class="num">This month</th>
-                  <th scope="col" class="num">Last commit</th>
+                  <th scope="col"><button type="button" class="th-sort" data-sort="name">Repo</button></th>
+                  <th scope="col"><button type="button" class="th-sort" data-sort="state">State</button></th>
+                  <th scope="col"><button type="button" class="th-sort" data-sort="branch">Branch</button></th>
+                  <th scope="col" class="num"><button type="button" class="th-sort" data-sort="commits">Commits</button></th>
+                  <th scope="col" class="num"><button type="button" class="th-sort" data-sort="month">This month</button></th>
+                  <th scope="col" class="num"><button type="button" class="th-sort" data-sort="last">Last commit</button></th>
                 </tr>
               </thead>
               <tbody></tbody>

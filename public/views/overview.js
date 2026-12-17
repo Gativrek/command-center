@@ -70,7 +70,8 @@ export function renderOverviewState(state) {
   renderLastMileList($('#ov-lastmile'), items, state.generatedAt);
 
   // Most recently touched first: what you are working on now.
-  const repos = [...state.repos].sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
+  // Quiet repos stay out of Overview; they're listed only under Shipping > All repos.
+  const repos = state.repos.filter((r) => r.status !== 'quiet').sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
   $('#ov-repos-panel').hidden = !repos.length;
   $('#ov-repos-count').textContent = String(repos.length);
   $('#ov-repos').replaceChildren(...repos.slice(0, REPOS_SHOWN).map(repoRow));
