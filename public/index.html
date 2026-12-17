@@ -163,7 +163,7 @@
               <div class="panel-head panel-head-row">
                 <div>
                   <h2>Timeline</h2>
-                  <p class="sub" id="p-timeline-sub">Roadmap phases, then milestones by end date. Click a milestone to edit it.</p>
+                  <p class="sub" id="p-timeline-sub">Roadmap phases, then milestones by due date. Click a milestone to edit it.</p>
                 </div>
                 <div class="seg" role="group" aria-label="Time range" id="p-range">
                   <button type="button" class="seg-btn" data-range="1M" aria-pressed="false">1M</button>
@@ -221,13 +221,13 @@
             <section class="panel">
               <div class="panel-head">
                 <h2>Milestones</h2>
-                <p class="sub" id="p-ms-empty" hidden>None yet. Give one an end date and it appears on the timeline and in Overview.</p>
+                <p class="sub" id="p-ms-empty" hidden>None yet. Give one a due date and it appears on the timeline and in Overview.</p>
               </div>
               <ul id="p-ms-list" class="ms-list" aria-label="Milestones"></ul>
               <form id="p-ms-add" class="ms-add" autocomplete="off">
                 <label class="ms-field ms-field-title"><span>Title</span><input class="input" name="title" type="text" placeholder="New milestone" spellcheck="false"></label>
-                <label class="ms-field"><span>Start</span><input class="input input-date" name="start" type="date" aria-label="Start (optional)"></label>
-                <label class="ms-field"><span>End</span><input class="input input-date" name="end" type="date"></label>
+                <label class="ms-field"><span>Start (optional)</span><input class="input input-date" name="start" type="date"></label>
+                <label class="ms-field"><span>Due</span><input class="input input-date" name="end" type="date"></label>
                 <button type="submit" class="btn-primary">Add</button>
                 <p class="inline-error ms-error" hidden></p>
               </form>

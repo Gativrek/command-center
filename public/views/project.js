@@ -145,7 +145,7 @@ const shortDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefi
   { month: 'short', day: 'numeric', ...(iso.slice(0, 4) !== (P.today || '').slice(0, 4) ? { year: 'numeric' } : {}) });
 
 function msDates(m) {
-  return m.start ? `${shortDate(m.start)} – ${shortDate(m.end)}` : shortDate(m.end);
+  return m.start ? `${shortDate(m.start)} – ${shortDate(m.end)}` : `Due ${shortDate(m.end)}`;
 }
 
 function paintTimeline(p) {
@@ -159,6 +159,9 @@ function paintTimeline(p) {
   });
   const form = $('#p-ms-add');
   for (const c of form.elements) c.disabled = editingDisabled();
+  // Start defaults to today (main's date). As the default value, it comes back
+  // after each add or reset, and never overwrites a date the user typed.
+  if (P.today) form.elements.start.defaultValue = P.today;
   paintMilestones(p);
 }
 
@@ -236,9 +239,9 @@ function editRow(p, m) {
   const note = input('note', 'text', 'Note');
   note.placeholder = 'Note (optional)';
   const start = el('label', 'ms-date');
-  start.append(el('span', null, 'Start'), input('start', 'date', 'Start (optional)'));
+  start.append(el('span', null, 'Start (optional)'), input('start', 'date', 'Start (optional)'));
   const end = el('label', 'ms-date');
-  end.append(el('span', null, 'End'), input('end', 'date', 'End'));
+  end.append(el('span', null, 'Due'), input('end', 'date', 'Due'));
   const save = el('button', 'btn-primary', 'Save');
   save.type = 'submit';
   const cancel = el('button', 'ghost', 'Cancel');

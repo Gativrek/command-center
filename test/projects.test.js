@@ -31,7 +31,7 @@ test('validate names the problem', () => {
     [file([proj({ name: ' ' })]), /name is required/],
     [file([proj({ deadline: '2027-02-30' })]), /deadline/],
     [file([proj({ milestones: [ms({ end: undefined })] })]), /milestone 1 \("Results"\): end/],
-    [file([proj({ milestones: [ms({ start: '2026-12-21' })] })]), /start is after end/],
+    [file([proj({ milestones: [ms({ start: '2026-12-21' })] })]), /start is after the due date \(end\)/],
     [file([proj({ milestones: [ms(), ms()] })]), /used twice/],
     [file([proj({ archived: 'yes' })]), /archived/],
     [file([proj()], { ignoredFolders: [3] }), /ignoredFolders/],
@@ -148,7 +148,7 @@ test('addMilestone: end required, start optional, start <= end', () => {
     { id: 'm-0b1c', title: 'Draft', start: null, end: '2026-12-20', done: false, doneAt: null, note: '' });
   assert.equal(validate(a.data), null);
   assert.equal(base.projects[0].milestones.length, 1, 'input not mutated');
-  assert.throws(() => addMilestone(base, 'plans-2027', { title: 'x' }), /end date/);
+  assert.throws(() => addMilestone(base, 'plans-2027', { title: 'x' }), /due date/);
   assert.throws(() => addMilestone(base, 'plans-2027', { title: '', end: '2026-12-20' }), /title/);
   assert.throws(() => addMilestone(base, 'plans-2027', { title: 'x', start: '2026-12-21', end: '2026-12-20' }), /Start must be/);
   assert.throws(() => addMilestone(base, 'nope', { title: 'x', end: '2026-12-20' }), /No project/);
