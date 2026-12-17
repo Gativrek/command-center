@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError, MAX_DOC_BYTES } from '../lib/docs.js';
+import { listDocs, listRootMarkdown, listRoadmapChoices, rootFile, firstFile, ROADMAP_PATHS, readDoc, resolveDoc, DocPathError, MAX_DOC_BYTES } from '../lib/docs.js';
 import { tempDir } from './helpers/repo.js';
 
 async function project(t) {
@@ -86,4 +86,30 @@ test('files over 2 MB are not read', async (t) => {
   await writeFile(join(folder, 'big.md'), Buffer.alloc(MAX_DOC_BYTES + 1, 0x61));
   assert.deepEqual(await readDoc(folder, 'big.md'), { tooLarge: true, size: MAX_DOC_BYTES + 1 });
   assert.equal((await resolveDoc(folder, 'big.md')).size, MAX_DOC_BYTES + 1);
+});
+
+/* ── docs/ ───────────────────────────────────────────────────────────────── */
+
+test('the roadmap is found at the root first, then in docs/', async (t) => {
+  const { folder } = await project(t);
+  assert.equal(firstFile(folder, ROADMAP_PATHS), 'ROADMAP.md');
+  const base = await tempDir(t, 'cc-docs-');
+  await mkdir(join(base, 'docs'));
+  await writeFile(join(base, 'docs', 'Roadmap.md'), '- [ ] a\n');
+  await writeFile(join(base, 'docs', 'SPECS.md'), 's');
+  await writeFile(join(base, 'README.md'), 'r');
+  assert.equal(firstFile(base, ROADMAP_PATHS), 'docs/Roadmap.md');
+  assert.equal(firstFile(base, ['GOALS.md', 'docs/GOALS.md']), null);
+  assert.equal(firstFile(join(base, 'missing'), ROADMAP_PATHS), null);
+  assert.deepEqual(listRoadmapChoices(base), ['README.md', 'docs/Roadmap.md', 'docs/SPECS.md']);
+  assert.deepEqual((await listDocs(base)).map((d) => d.relPath), ['README.md', 'docs/SPECS.md', 'docs/Roadmap.md']);
+  assert.equal((await readDoc(base, 'docs/Roadmap.md')).text, '- [ ] a\n');
+});
+
+test('a root doc wins over the same doc in docs/', async (t) => {
+  const base = await tempDir(t, 'cc-docs-');
+  await mkdir(join(base, 'docs'));
+  await writeFile(join(base, 'ROADMAP.md'), 'root');
+  await writeFile(join(base, 'docs', 'ROADMAP.md'), 'docs');
+  assert.deepEqual((await listDocs(base)).map((d) => d.relPath), ['ROADMAP.md']);
 });

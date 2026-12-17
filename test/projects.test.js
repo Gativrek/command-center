@@ -217,3 +217,12 @@ test('createProject gives the least-used hue; validate checks hue', () => {
   assert.match(validate(file([proj({ hue: 1.5 })])), /hue/);
   assert.equal(validate(file([proj({ hue: 5 })])), null);
 });
+
+test('a roadmap may sit in docs/, nowhere deeper', () => {
+  const data = file([proj({ folder: 'C:/p' })]);
+  assert.equal(updateProject(data, 'plans-2027', { roadmap: 'docs/ROADMAP.md' }).projects[0].roadmap, 'docs/ROADMAP.md');
+  assert.equal(updateProject(data, 'plans-2027', { roadmap: 'ROADMAP.md' }).projects[0].roadmap, 'ROADMAP.md');
+  for (const bad of ['notes/ROADMAP.md', 'docs/sub/ROADMAP.md', '../ROADMAP.md', 'docs/.hidden.md', '.ROADMAP.md', 'docs\\ROADMAP.md', 'ROADMAP.txt']) {
+    assert.throws(() => updateProject(data, 'plans-2027', { roadmap: bad }), /folder root or in docs/, bad);
+  }
+});

@@ -581,7 +581,7 @@ function paintDocs(p, { reload = false } = {}) {
     return;
   }
   if (!docs.length) {
-    sub.textContent = 'No README, KICKOFF, GOALS, SPECS, ROADMAP, PROGRESS, DECISIONS or CLAUDE file at the folder root.';
+    sub.textContent = 'No README, KICKOFF, GOALS, SPECS, ROADMAP, PROGRESS, DECISIONS or CLAUDE file at the folder root or in docs/.';
     $('#p-doc-tabs').replaceChildren();
     $('#p-doc').replaceChildren();
     $('#p-doc-open').hidden = true;

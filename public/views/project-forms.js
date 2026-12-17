@@ -103,7 +103,7 @@ export function openEditProject(project, info) {
     roadmapIn.disabled = folderChanged || !project.folder;
     roadmapHint.textContent = folderChanged
       ? 'Save the new folder first, then choose its roadmap.'
-      : project.folder ? 'A .md file at the folder root.' : 'Needs a folder.';
+      : project.folder ? 'A .md file at the folder root or in docs/.' : 'Needs a folder.';
   };
   const folderIn = folderInput(project.folder, {
     title: 'Choose the project folder',

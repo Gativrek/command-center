@@ -19,7 +19,7 @@ import {
   validate, emptyProjects, createProject, updateProject, moveProject, deleteProject, ignoreFolder, projectDot, suggestions,
   addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, ProjectError,
 } from './lib/projects.js';
-import { listDocs, listRootMarkdown, rootFile, readDoc, resolveDoc, DocPathError } from './lib/docs.js';
+import { listDocs, listRoadmapChoices, firstFile, ROADMAP_PATHS, readDoc, resolveDoc, DocPathError } from './lib/docs.js';
 import { read, write, writeAtomic, ConflictError } from './lib/store.js';
 import { buildHeatmap, resolveAuthorEmails } from './lib/heatmap.js';
 import { watchDataDir } from './lib/watch.js';
@@ -409,8 +409,8 @@ handle('cc:projects.get', async () => {
 
 handle('cc:projects.create', (args) => changeProjects(args, (data) => {
   const folder = typeof args.folder === 'string' && args.folder ? args.folder : null;
-  // SPECS 3.3: the roadmap is set at creation when ROADMAP.md exists at the folder root.
-  const roadmap = folder ? rootFile(folder, ['ROADMAP.md']) : null;
+  // SPECS 3.3: the roadmap is set at creation when ROADMAP.md exists at the folder root or in docs/.
+  const roadmap = folder ? firstFile(folder, ROADMAP_PATHS) : null;
   return createProject(data, { name: args.name, folder, deadline: args.deadline || null, roadmap });
 }));
 
@@ -449,7 +449,7 @@ handle('cc:project.info', async (id) => {
     const [hash, date, subject] = line.split('\x1f');
     return { hash, date, subject: subject || '' };
   });
-  return { folder: p.folder, folderExists, git: git.isRepo ? git : null, docs, mdFiles: listRootMarkdown(p.folder), revisions };
+  return { folder: p.folder, folderExists, git: git.isRepo ? git : null, docs, mdFiles: listRoadmapChoices(p.folder), revisions };
 });
 
 // Roadmap phases with tick dates (SPECS 6.2, 6.5, 7). The history cache lives
@@ -558,7 +558,7 @@ handle('cc:dialog.pickFolder', async (args) => {
 handle('cc:suggestions.get', async () => {
   const [state, projects] = await Promise.all([sharedState(), readProjects()]);
   if (projects.invalid) return [];
-  return suggestions(state, projects.data, rootFile);
+  return suggestions(state, projects.data, firstFile);
 });
 
 handle('cc:decide', async (args) => {
