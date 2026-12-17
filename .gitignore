@@ -2,6 +2,8 @@ node_modules/
 dist/
 *.tmp
 docs/
+.impeccable/
+.claude/
 
 # Personal data: lives in the data folder, never in git (SPECS 13)
 /config.json
