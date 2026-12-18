@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm, mkdir, readFile } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, mkdir, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -37,7 +37,25 @@ test('load of a missing or corrupt file gives defaults and exists: false', async
   await writeFile(join(ud, 'settings.json'), '{bad');
   const r = await loadSettings(ud);
   assert.equal(r.exists, false);
+  assert.equal(r.corrupt, true);
   assert.equal(r.settings.workloadWarn, 3);
+});
+
+test('a corrupt settings.json is copied aside before defaults replace it', async (t) => {
+  const base = await tempDir(t);
+  const ud = join(base, 'ud');
+  const def = join(base, 'data');
+  await mkdir(ud);
+  await mkdir(def);
+  await writeFile(join(def, 'config.json'), '{}');
+  const original = '{"dataDir": "D:/mine", "heatmapAuthorEmails": ["me@example.com"],';
+  await writeFile(join(ud, 'settings.json'), original);
+
+  assert.deepEqual(await resolveAppDataDir(ud, { defaultDir: def }), { dataDir: def, needsSetup: false });
+  const kept = (await readdir(ud)).filter((f) => f.startsWith('settings.json.corrupt-'));
+  assert.equal(kept.length, 1, 'one copy, even though settings were loaded twice');
+  assert.equal(await readFile(join(ud, kept[0]), 'utf8'), original);
+  assert.equal((await loadSettings(ud)).settings.dataDir, def, 'then replaced with a working file');
 });
 
 test('save merges a patch, including nested claude settings', async (t) => {
