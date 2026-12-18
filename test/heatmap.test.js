@@ -146,3 +146,16 @@ test('a cache read from a later start is not reused for an earlier one', async (
   const earlier = await buildHeatmap({ state, today: addDays(TODAY, -60), cache: later.cache });
   assert.equal(earlier.stats.read, 1);
 });
+
+test('a repo whose git log fails is counted as failed, with its path', async (t) => {
+  const base = await tempDir(t, 'cc-heat-');
+  const r = await makeRepo(join(base, 'root', 'r'));
+  await r.commit('2026-12-01');
+  const state = await buildState({ roots: [{ path: join(base, 'root'), mode: 'track' }] });
+  const runGit = async (_path, args) => (args[0] === 'log' ? null : 'abc123');
+  const { stats, heatmap } = await buildHeatmap({ state, today: TODAY, cache: null, runGit });
+  assert.equal(stats.failed, 1);
+  assert.equal(stats.failedPaths.length, 1);
+  assert.match(stats.failedPaths[0].replace(/\\/g, '/'), /root\/r$/);
+  assert.equal(heatmap.totals.all.commits, 0);
+});

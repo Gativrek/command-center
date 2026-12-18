@@ -24,10 +24,16 @@ function draw() {
     return;
   }
   const { heatmap, stats, emails } = last.value;
-  $('#heat-sub').textContent =
+  // A repo git couldn't read still counts in "across N repos" but adds nothing; say so.
+  const failed = stats.failed || 0;
+  const sub = $('#heat-sub');
+  sub.textContent =
     `Commits per day across ${stats.repos} ${plural(stats.repos, 'repo')}` +
     (mode === 'public' ? ', public repos only' : '') +
-    (emails.length ? `, by ${emails.join(', ')}.` : ', every author.');
+    (emails.length ? `, by ${emails.join(', ')}` : ', every author') +
+    (failed ? `; ${failed} couldn't be read.` : '.');
+  if (failed) sub.title = (stats.failedPaths || []).join('\n');
+  else sub.removeAttribute('title');
   renderHeatmap(host, heatmap, mode);
 }
 
