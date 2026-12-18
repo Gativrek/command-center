@@ -335,21 +335,24 @@ function showSetup(status) {
   $('#stamp').textContent = 'no data folder';
   section.hidden = false;
 
-  $('#setup-choose').addEventListener('click', async () => {
+  const pick = (run) => async () => {
     const error = $('#setup-error');
     error.hidden = true;
     try {
-      const result = await cc.setup.choose();
+      const result = await run();
       if (!result.chosen) return;
       section.hidden = true;
       inSetup = false;
       route();
       await refresh();
+      if (result.existing) toast('That folder already had a config.json, so Command Center is using it.');
     } catch (err) {
       error.textContent = err.message;
       error.hidden = false;
     }
-  });
+  };
+  $('#setup-create').addEventListener('click', pick(() => cc.setup.create()));
+  $('#setup-choose').addEventListener('click', pick(() => cc.setup.choose()));
 }
 
 /* ── Start ────────────────────────────────────────────────────────────────── */

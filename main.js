@@ -20,7 +20,7 @@ import {
   addMilestone, updateMilestone, deleteMilestone, setMilestoneDone, ProjectError,
 } from './lib/projects.js';
 import { listDocs, listRoadmapChoices, firstFile, ROADMAP_PATHS, readDoc, resolveDoc, DocPathError } from './lib/docs.js';
-import { read, write, writeAtomic, ConflictError } from './lib/store.js';
+import { read, write, writeAtomic, serialize, ConflictError } from './lib/store.js';
 import { buildHeatmap, resolveAuthorEmails } from './lib/heatmap.js';
 import { watchDataDir } from './lib/watch.js';
 import { loadRoadmap, parse as parseRoadmap } from './lib/roadmap.js';
@@ -28,7 +28,7 @@ import { nextSteps, timelineLanes, workloadWeeks, calendarMonth } from './lib/ov
 import { localToday, isISODate } from './lib/dates.js';
 import { applyDecide, applyUndo, DecisionError } from './lib/decisions.js';
 import {
-  APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig, checkSettingsPatch, SettingsError,
+  APP_FOLDER, DEFAULT_DATA_DIR, loadSettings, saveSettings, resolveAppDataDir, hasConfig, checkSettingsPatch, SettingsError, starterConfig,
 } from './lib/settings.js';
 import {
   resolveCommand, buildArgs, inAppPrompt, buildStdin, runTurn, parseResult, snapshot, checkTurn, undoTurn, quoteForCmd, ClaudeError,
@@ -591,11 +591,39 @@ handle('cc:setup.choose', async () => {
   if (!hasConfig(dir)) {
     throw Object.assign(new Error(`There's no config.json in ${dir}.`), { code: 'SETUP' });
   }
+  return useDataDir(dir);
+});
+
+async function useDataDir(dir) {
   await saveSettings(userData(), { dataDir: dir });
   dataDir = dir;
   setupInfo = { needsSetup: false };
   startWatching();
   return { chosen: true, dataDir };
+}
+
+// A new user has no config.json: pick or make a data folder, then (optionally)
+// the folder their code lives in, and start from a minimal config.json there.
+// A folder that already has config.json is simply used; nothing is overwritten.
+handle('cc:setup.create', async () => {
+  const data = await dialog.showOpenDialog(win, {
+    title: 'Choose or create a folder for your Command Center data',
+    buttonLabel: 'Use this folder',
+    properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
+  });
+  if (data.canceled || !data.filePaths.length) return { chosen: false };
+  const dir = data.filePaths[0].replace(/\\/g, '/');
+  if (hasConfig(dir)) return { ...(await useDataDir(dir)), existing: true };
+
+  const code = await dialog.showOpenDialog(win, {
+    title: 'Choose the folder your code projects live in (Cancel to add it later)',
+    buttonLabel: 'Track this folder',
+    properties: ['openDirectory'],
+  });
+  const codeDir = code.canceled || !code.filePaths.length ? null : code.filePaths[0];
+  await mkdir(dir, { recursive: true });
+  await writeAtomic(join(dir, 'config.json'), Buffer.from(serialize(starterConfig(codeDir)), 'utf8'));
+  return useDataDir(dir);
 });
 
 /* ── Ask Claude (SPECS 9) ──────────────────────────────────────────────── */

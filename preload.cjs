@@ -80,5 +80,6 @@ contextBridge.exposeInMainWorld('cc', {
   setup: {
     status: () => call('cc:setup.status'),
     choose: () => call('cc:setup.choose'),
+    create: () => call('cc:setup.create'),
   },
 });

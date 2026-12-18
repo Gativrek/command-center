@@ -4,8 +4,9 @@ import { mkdtemp, writeFile, rm, mkdir, readFile, readdir } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  normalize, loadSettings, saveSettings, resolveAppDataDir, resolveCliDataDir, DEFAULTS, APP_FOLDER,
+  normalize, loadSettings, saveSettings, resolveAppDataDir, resolveCliDataDir, DEFAULTS, APP_FOLDER, starterConfig,
 } from '../lib/settings.js';
+import { buildState } from '../lib/derive.js';
 
 async function tempDir(t) {
   const dir = await mkdtemp(join(tmpdir(), 'cc-settings-'));
@@ -122,4 +123,14 @@ test('checkSettingsPatch cleans good values and refuses bad ones with a message'
     [{ windowBounds: {} }, /can't be set/],
   ];
   for (const [patch, re] of bad) assert.throws(() => checkSettingsPatch(patch), (err) => err.code === 'SETTINGS' && re.test(err.message), JSON.stringify(patch));
+});
+
+test('a new data folder starts with one track root, or none', async () => {
+  assert.deepEqual(starterConfig('C:\\Users\\me\\Code\\').roots, [{ path: 'C:/Users/me/Code', label: 'Code', mode: 'track' }]);
+  const empty = starterConfig(null);
+  assert.deepEqual(empty.roots, []);
+  assert.deepEqual([empty.repos, empty.stalls, empty.github.enabled], [[], [], false]);
+  // The app can build its state from the starter with no root at all.
+  const state = await buildState(empty);
+  assert.deepEqual([state.repos.length, state.undeclared.length, state.lastMile.length], [0, 0, 0]);
 });
