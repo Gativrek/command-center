@@ -79,3 +79,7 @@ When a project has a roadmap file (`ROADMAP.md` by default, set under **Edit**),
 ## Future work
 
 **Network debt** - designed for mentors, days since last contact, next ask, to not pass on as "nagging". Cut for scope, and it's the one worth adding next: it has no derivable data source, so it's pure `config.json` plus a fourth panel that renders it. The seam is the same shape as `stalls[]`.
+
+## License
+
+[MIT](LICENSE) © Gabriel Vieira
